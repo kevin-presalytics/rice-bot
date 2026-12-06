@@ -1,0 +1,19 @@
+uint8 PATTERN_OFF = 0
+uint8 PATTERN_SOLID = 1
+uint8 PATTERN_SLOW_BLINK = 2
+uint8 PATTERN_FAST_BLINK = 3
+uint8 PATTERN_PULSE = 4
+uint8 COLOR_WHITE = 0
+uint8 COLOR_GREEN = 1
+uint8 COLOR_BLUE = 2
+uint8 COLOR_YELLOW = 3
+uint8 COLOR_RED = 4
+uint8 COLOR_PURPLE = 5
+uint8 BUZZER_NONE = 0
+uint8 BUZZER_CHIRP = 1
+uint8 BUZZER_DOUBLE_CHIRP = 2
+uint8 BUZZER_ALARM = 3
+uint8 BUZZER_ERROR = 4
+uint8 led_pattern
+uint8 led_color
+uint8 buzzer

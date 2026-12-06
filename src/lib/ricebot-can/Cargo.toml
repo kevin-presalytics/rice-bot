@@ -1,0 +1,13 @@
+[package]
+name = "ricebot-can"
+version = "0.2.0"
+description = "Rice-Bot CAN IDs and message codec, generated from can-network/ricebot.dbc. no_std, no alloc: shared by the Pi, the sim plant and every ESP32 node."
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Only what dbc-codegen's output needs; both are no_std and build for x86_64,
+# aarch64 (Pi) and riscv32imac (ESP32-C6).
+[dependencies]
+bitvec = { version = "1", default-features = false }
+embedded-can = "0.4"

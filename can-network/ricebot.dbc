@@ -1,0 +1,332 @@
+VERSION "ricebot 0.2"
+
+NS_ :
+	BA_DEF_
+	BA_
+	BA_DEF_DEF_
+	CM_
+	VAL_
+	BO_TX_BU_
+
+BS_:
+
+BU_: PI DRIVE SENSOR VACUUM POWER
+
+BO_ 16 ESTOP: 4 POWER
+ SG_ source : 0|8@1+ (1,0) [0|255] "" PI,DRIVE,SENSOR,VACUUM,POWER
+ SG_ reason : 8|8@1+ (1,0) [0|255] "" PI,DRIVE,SENSOR,VACUUM,POWER
+ SG_ active : 16|8@1+ (1,0) [0|1] "" PI,DRIVE,SENSOR,VACUUM,POWER
+ SG_ seq : 24|8@1+ (1,0) [0|255] "" PI,DRIVE,SENSOR,VACUUM,POWER
+
+BO_ 32 SYSTEM_STATE: 4 PI
+ SG_ mode : 0|8@1+ (1,0) [0|255] "" DRIVE,SENSOR,VACUUM,POWER
+ SG_ armed : 8|8@1+ (1,0) [0|1] "" DRIVE,SENSOR,VACUUM,POWER
+ SG_ docking : 16|1@1+ (1,0) [0|1] "" DRIVE,SENSOR,VACUUM,POWER
+ SG_ toe_kick_approach : 17|1@1+ (1,0) [0|1] "" DRIVE,SENSOR,VACUUM,POWER
+ SG_ seq : 24|8@1+ (1,0) [0|255] "" DRIVE,SENSOR,VACUUM,POWER
+
+BO_ 256 DRIVE_CMD: 6 PI
+ SG_ left_mm_s : 0|16@1- (1,0) [-1000|1000] "mm/s" DRIVE
+ SG_ right_mm_s : 16|16@1- (1,0) [-1000|1000] "mm/s" DRIVE
+ SG_ brake_on_zero : 32|1@1+ (1,0) [0|1] "" DRIVE
+ SG_ seq : 40|8@1+ (1,0) [0|255] "" DRIVE
+
+BO_ 272 VACUUM_CMD: 4 PI
+ SG_ run : 0|8@1+ (1,0) [0|1] "" VACUUM
+ SG_ fan_pct : 8|8@1+ (1,0) [0|100] "%" VACUUM
+ SG_ light_pct : 16|8@1+ (1,0) [0|100] "%" VACUUM
+ SG_ seq : 24|8@1+ (1,0) [0|255] "" VACUUM
+
+BO_ 288 POWER_CMD: 4 PI
+ SG_ request : 0|8@1+ (1,0) [0|255] "" POWER
+ SG_ wake_in_min : 8|16@1+ (1,0) [0|65535] "min" POWER
+ SG_ seq : 24|8@1+ (1,0) [0|255] "" POWER
+
+BO_ 304 INDICATOR_CMD: 4 PI
+ SG_ led_pattern : 0|8@1+ (1,0) [0|255] "" SENSOR
+ SG_ led_color : 8|8@1+ (1,0) [0|255] "" SENSOR
+ SG_ buzzer : 16|8@1+ (1,0) [0|255] "" SENSOR
+ SG_ seq : 24|8@1+ (1,0) [0|255] "" SENSOR
+
+BO_ 512 WHEEL_ODOM: 8 DRIVE
+ SG_ ticks_l : 0|32@1- (1,0) [-2147483648|2147483647] "counts" PI
+ SG_ ticks_r : 32|32@1- (1,0) [-2147483648|2147483647] "counts" PI
+
+BO_ 513 DRIVE_STATUS: 8 DRIVE
+ SG_ meas_l_mm_s : 0|16@1- (1,0) [-32768|32767] "mm/s" PI
+ SG_ meas_r_mm_s : 16|16@1- (1,0) [-32768|32767] "mm/s" PI
+ SG_ cur_l : 32|8@1+ (25,0) [0|6375] "mA" PI
+ SG_ cur_r : 40|8@1+ (25,0) [0|6375] "mA" PI
+ SG_ driver_l_fault : 48|1@1+ (1,0) [0|1] "" PI
+ SG_ driver_r_fault : 49|1@1+ (1,0) [0|1] "" PI
+ SG_ stall_l : 50|1@1+ (1,0) [0|1] "" PI
+ SG_ stall_r : 51|1@1+ (1,0) [0|1] "" PI
+ SG_ cmd_timeout : 52|1@1+ (1,0) [0|1] "" PI
+ SG_ estop_latched : 53|1@1+ (1,0) [0|1] "" PI
+ SG_ cliff_block : 54|1@1+ (1,0) [0|1] "" PI
+ SG_ not_armed : 55|1@1+ (1,0) [0|1] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 528 IMU_GYRO: 8 SENSOR
+ SG_ gx : 0|16@1- (1,0) [-32768|32767] "LSB" PI
+ SG_ gy : 16|16@1- (1,0) [-32768|32767] "LSB" PI
+ SG_ gz : 32|16@1- (1,0) [-32768|32767] "LSB" PI
+ SG_ sample_seq : 48|8@1+ (1,0) [0|255] "" PI
+ SG_ saturated : 56|1@1+ (1,0) [0|1] "" PI
+ SG_ fifo_overrun : 57|1@1+ (1,0) [0|1] "" PI
+
+BO_ 529 IMU_ACCEL: 8 SENSOR
+ SG_ ax : 0|16@1- (1,0) [-32768|32767] "LSB" PI
+ SG_ ay : 16|16@1- (1,0) [-32768|32767] "LSB" PI
+ SG_ az : 32|16@1- (1,0) [-32768|32767] "LSB" PI
+ SG_ sample_seq : 48|8@1+ (1,0) [0|255] "" PI
+ SG_ temp_c : 56|8@1- (1,0) [-128|127] "degC" PI
+
+BO_ 544 BUMP_CLIFF: 6 SENSOR
+ SG_ bumper_l : 0|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ bumper_r : 1|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ wheel_drop_l : 2|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ wheel_drop_r : 3|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ cliff_l : 4|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ cliff_r : 5|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ tof_l_err : 6|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ tof_r_err : 7|1@1+ (1,0) [0|1] "" PI,DRIVE
+ SG_ cliff_l_mm : 8|16@1+ (1,0) [0|65535] "mm" PI,DRIVE
+ SG_ cliff_r_mm : 24|16@1+ (1,0) [0|65535] "mm" PI,DRIVE
+ SG_ seq : 40|8@1+ (1,0) [0|255] "" PI,DRIVE
+
+BO_ 768 BATTERY: 8 POWER
+ SG_ voltage_mv : 0|16@1+ (1,0) [0|65535] "mV" PI
+ SG_ current_ma : 16|16@1- (1,0) [-32768|32767] "mA" PI
+ SG_ soc : 32|8@1+ (0.5,0) [0|100] "%" PI
+ SG_ pack_temp_c : 40|8@1- (1,0) [-128|127] "degC" PI
+ SG_ soc_valid : 48|1@1+ (1,0) [0|1] "" PI
+ SG_ temp_valid : 49|1@1+ (1,0) [0|1] "" PI
+ SG_ low : 50|1@1+ (1,0) [0|1] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 784 VACUUM_STATUS: 8 VACUUM
+ SG_ state : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ current : 8|8@1+ (25,0) [0|6375] "mA" PI
+ SG_ rpm : 16|16@1+ (1,0) [0|65535] "rpm" PI
+ SG_ fan_pct : 32|8@1+ (1,0) [0|100] "%" PI
+ SG_ cmd_seq_ack : 40|8@1+ (1,0) [0|255] "" PI
+ SG_ overcurrent : 48|1@1+ (1,0) [0|1] "" PI
+ SG_ jam : 49|1@1+ (1,0) [0|1] "" PI
+ SG_ no_tach : 50|1@1+ (1,0) [0|1] "" PI
+ SG_ cmd_timeout : 51|1@1+ (1,0) [0|1] "" PI
+ SG_ estop_latched : 52|1@1+ (1,0) [0|1] "" PI
+ SG_ not_armed : 53|1@1+ (1,0) [0|1] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 800 POWER_STATUS: 6 POWER
+ SG_ charge_state : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ pi_en : 8|1@1+ (1,0) [0|1] "" PI
+ SG_ nano_en : 9|1@1+ (1,0) [0|1] "" PI
+ SG_ motor_relay_on : 10|1@1+ (1,0) [0|1] "" PI
+ SG_ estop_pressed : 11|1@1+ (1,0) [0|1] "" PI
+ SG_ docked : 12|1@1+ (1,0) [0|1] "" PI
+ SG_ wifi_up : 13|1@1+ (1,0) [0|1] "" PI
+ SG_ wake_reason : 16|8@1+ (1,0) [0|255] "" PI
+ SG_ pending_shutdown_s : 24|8@1+ (1,0) [0|255] "s" PI
+ SG_ charger_i2c_fault : 32|1@1+ (1,0) [0|1] "" PI
+ SG_ monitor_i2c_fault : 33|1@1+ (1,0) [0|1] "" PI
+ SG_ ntc_open : 34|1@1+ (1,0) [0|1] "" PI
+ SG_ over_temp : 35|1@1+ (1,0) [0|1] "" PI
+ SG_ under_voltage : 36|1@1+ (1,0) [0|1] "" PI
+ SG_ seq : 40|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1793 HEARTBEAT_PI: 8 PI
+ SG_ state : 0|8@1+ (1,0) [0|255] "" POWER
+ SG_ uptime_ms : 8|32@1+ (1,0) [0|4294967295] "ms" POWER
+ SG_ tx_err : 40|8@1+ (1,0) [0|255] "" POWER
+ SG_ rx_err : 48|8@1+ (1,0) [0|255] "" POWER
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" POWER
+
+BO_ 1794 HEARTBEAT_DRIVE: 8 DRIVE
+ SG_ state : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ uptime_ms : 8|32@1+ (1,0) [0|4294967295] "ms" PI
+ SG_ tx_err : 40|8@1+ (1,0) [0|255] "" PI
+ SG_ rx_err : 48|8@1+ (1,0) [0|255] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1795 HEARTBEAT_SENSOR: 8 SENSOR
+ SG_ state : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ uptime_ms : 8|32@1+ (1,0) [0|4294967295] "ms" PI
+ SG_ tx_err : 40|8@1+ (1,0) [0|255] "" PI
+ SG_ rx_err : 48|8@1+ (1,0) [0|255] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1796 HEARTBEAT_VACUUM: 8 VACUUM
+ SG_ state : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ uptime_ms : 8|32@1+ (1,0) [0|4294967295] "ms" PI
+ SG_ tx_err : 40|8@1+ (1,0) [0|255] "" PI
+ SG_ rx_err : 48|8@1+ (1,0) [0|255] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1797 HEARTBEAT_POWER: 8 POWER
+ SG_ state : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ uptime_ms : 8|32@1+ (1,0) [0|4294967295] "ms" PI
+ SG_ tx_err : 40|8@1+ (1,0) [0|255] "" PI
+ SG_ rx_err : 48|8@1+ (1,0) [0|255] "" PI
+ SG_ seq : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1922 BOOT_INFO_DRIVE: 8 DRIVE
+ SG_ fw_major : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_minor : 8|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_patch : 16|8@1+ (1,0) [0|255] "" PI
+ SG_ git_hash : 24|32@1+ (1,0) [0|4294967295] "" PI
+ SG_ reset_reason : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1923 BOOT_INFO_SENSOR: 8 SENSOR
+ SG_ fw_major : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_minor : 8|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_patch : 16|8@1+ (1,0) [0|255] "" PI
+ SG_ git_hash : 24|32@1+ (1,0) [0|4294967295] "" PI
+ SG_ reset_reason : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1924 BOOT_INFO_VACUUM: 8 VACUUM
+ SG_ fw_major : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_minor : 8|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_patch : 16|8@1+ (1,0) [0|255] "" PI
+ SG_ git_hash : 24|32@1+ (1,0) [0|4294967295] "" PI
+ SG_ reset_reason : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_ 1925 BOOT_INFO_POWER: 8 POWER
+ SG_ fw_major : 0|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_minor : 8|8@1+ (1,0) [0|255] "" PI
+ SG_ fw_patch : 16|8@1+ (1,0) [0|255] "" PI
+ SG_ git_hash : 24|32@1+ (1,0) [0|4294967295] "" PI
+ SG_ reset_reason : 56|8@1+ (1,0) [0|255] "" PI
+
+BO_TX_BU_ 16 : PI,DRIVE,SENSOR,VACUUM;
+
+CM_ "Rice-Bot CAN protocol. Source of truth for ricebot-can (src/lib/ricebot-can). Human-readable version: can-network/can-protocol.md. CAN 2.0B, 11-bit IDs, 500 kbit/s, little-endian.";
+CM_ BO_ 16 "Emergency stop. Event: sent 3x 10 ms apart on assertion, then 1 Hz while active. Every node latches its safe state until SYSTEM_STATE.armed goes 0->1.";
+CM_ SG_ 16 source "Node ID of the sender";
+CM_ SG_ 16 reason "2-3 reserved (cliff/wheel-drop are not e-stops)";
+CM_ SG_ 16 active "1 = e-stop asserted";
+CM_ SG_ 16 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 32 "Robot mode and armed flag. Armed 0->1 clears an ESTOP latch.";
+CM_ SG_ 32 armed "Motion and vacuum allowed";
+CM_ SG_ 32 docking "Cliff reflex ignores the dock ramp";
+CM_ SG_ 32 toe_kick_approach "Slow approach, bumper contact expected";
+CM_ SG_ 32 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 256 "Wheel speed setpoints. Drive node stops (brake) if no fresh frame for 200 ms.";
+CM_ SG_ 256 left_mm_s "Clamped on the node to the configured max";
+CM_ SG_ 256 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 272 "Vacuum on/off, fan speed and floor light. Re-sent at 10 Hz, OFF included; silence for 200 ms is a fault.";
+CM_ SG_ 272 run "Explicit on/off. ON needs SYSTEM_STATE.armed";
+CM_ SG_ 272 fan_pct "Speed used while run=ON";
+CM_ SG_ 272 light_pct "Floor light, independent of run";
+CM_ SG_ 272 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 288 "Power requests. Event; the Pi resends until POWER_STATUS reflects it.";
+CM_ SG_ 288 wake_in_min "Minutes to scheduled wake; 0 = none";
+CM_ SG_ 288 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 304 "Status LED and buzzer. On change + 1 Hz.";
+CM_ SG_ 304 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 512 "Cumulative encoder counts since boot (wrap). Counts per wheel turn: ricebot-params A-E02.";
+CM_ BO_ 513 "Measured speeds, motor currents, faults.";
+CM_ SG_ 513 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 528 "Gyro raw counts, IMU chip frame. Scale: ricebot-params A-I03 (65.5 LSB per deg/s at +-500).";
+CM_ SG_ 528 sample_seq "Same value in the matching IMU_ACCEL";
+CM_ BO_ 529 "Accel raw counts, IMU chip frame. Scale: ricebot-params A-I04 (8192 LSB per g at +-4 g).";
+CM_ SG_ 529 sample_seq "Same value in the matching IMU_GYRO";
+CM_ BO_ 544 "Bumpers, wheel-drop, cliff ToF. 50 Hz + immediately on any bit change. Reported only, never an ESTOP.";
+CM_ SG_ 544 tof_l_err "Counts as a cliff unless SYSTEM_STATE.docking";
+CM_ SG_ 544 tof_r_err "Counts as a cliff unless SYSTEM_STATE.docking";
+CM_ SG_ 544 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 768 "Pack state.";
+CM_ SG_ 768 current_ma "+ = charging, - = discharging";
+CM_ SG_ 768 low "SoC <= 25 %: return-to-dock reserve";
+CM_ SG_ 768 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 784 "Vacuum running state. 10 Hz + immediately on state change.";
+CM_ SG_ 784 rpm "0 if no tach";
+CM_ SG_ 784 fan_pct "Applied now (follows the ramp)";
+CM_ SG_ 784 cmd_seq_ack "seq of the last VACUUM_CMD applied";
+CM_ SG_ 784 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 800 "Charger, rails, wake reason, shutdown countdown. 1 Hz + on change.";
+CM_ SG_ 800 pending_shutdown_s "Seconds until the Pi rail is cut; 0 = none";
+CM_ SG_ 800 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 1793 "Heartbeat from pi (0x700 + node id).";
+CM_ SG_ 1793 tx_err "TWAI transmit error counter";
+CM_ SG_ 1793 rx_err "TWAI receive error counter";
+CM_ SG_ 1793 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 1794 "Heartbeat from drive (0x700 + node id).";
+CM_ SG_ 1794 tx_err "TWAI transmit error counter";
+CM_ SG_ 1794 rx_err "TWAI receive error counter";
+CM_ SG_ 1794 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 1795 "Heartbeat from sensor (0x700 + node id).";
+CM_ SG_ 1795 tx_err "TWAI transmit error counter";
+CM_ SG_ 1795 rx_err "TWAI receive error counter";
+CM_ SG_ 1795 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 1796 "Heartbeat from vacuum (0x700 + node id).";
+CM_ SG_ 1796 tx_err "TWAI transmit error counter";
+CM_ SG_ 1796 rx_err "TWAI receive error counter";
+CM_ SG_ 1796 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 1797 "Heartbeat from power (0x700 + node id).";
+CM_ SG_ 1797 tx_err "TWAI transmit error counter";
+CM_ SG_ 1797 rx_err "TWAI receive error counter";
+CM_ SG_ 1797 seq "Rolling counter, +1 every frame; a repeated value is not fresh (can-protocol §1).";
+CM_ BO_ 1922 "Firmware version and reset reason from drive (0x780 + node id). Once at boot.";
+CM_ SG_ 1922 git_hash "First 8 hex digits of the commit";
+CM_ BO_ 1923 "Firmware version and reset reason from sensor (0x780 + node id). Once at boot.";
+CM_ SG_ 1923 git_hash "First 8 hex digits of the commit";
+CM_ BO_ 1924 "Firmware version and reset reason from vacuum (0x780 + node id). Once at boot.";
+CM_ SG_ 1924 git_hash "First 8 hex digits of the commit";
+CM_ BO_ 1925 "Firmware version and reset reason from power (0x780 + node id). Once at boot.";
+CM_ SG_ 1925 git_hash "First 8 hex digits of the commit";
+
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 10000;
+BA_DEF_ BO_ "GenMsgSendType" STRING ;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_DEF_DEF_ "GenMsgSendType" "cyclic";
+BA_ "GenMsgCycleTime" BO_ 16 0;
+BA_ "GenMsgSendType" BO_ 16 "event";
+BA_ "GenMsgCycleTime" BO_ 32 100;
+BA_ "GenMsgCycleTime" BO_ 256 20;
+BA_ "GenMsgCycleTime" BO_ 272 100;
+BA_ "GenMsgCycleTime" BO_ 288 0;
+BA_ "GenMsgSendType" BO_ 288 "event";
+BA_ "GenMsgCycleTime" BO_ 304 1000;
+BA_ "GenMsgCycleTime" BO_ 512 20;
+BA_ "GenMsgCycleTime" BO_ 513 100;
+BA_ "GenMsgCycleTime" BO_ 528 10;
+BA_ "GenMsgCycleTime" BO_ 529 10;
+BA_ "GenMsgCycleTime" BO_ 544 20;
+BA_ "GenMsgCycleTime" BO_ 768 1000;
+BA_ "GenMsgCycleTime" BO_ 784 100;
+BA_ "GenMsgCycleTime" BO_ 800 1000;
+BA_ "GenMsgCycleTime" BO_ 1793 100;
+BA_ "GenMsgCycleTime" BO_ 1794 100;
+BA_ "GenMsgCycleTime" BO_ 1795 100;
+BA_ "GenMsgCycleTime" BO_ 1796 100;
+BA_ "GenMsgCycleTime" BO_ 1797 100;
+BA_ "GenMsgCycleTime" BO_ 1922 0;
+BA_ "GenMsgSendType" BO_ 1922 "event";
+BA_ "GenMsgCycleTime" BO_ 1923 0;
+BA_ "GenMsgSendType" BO_ 1923 "event";
+BA_ "GenMsgCycleTime" BO_ 1924 0;
+BA_ "GenMsgSendType" BO_ 1924 "event";
+BA_ "GenMsgCycleTime" BO_ 1925 0;
+BA_ "GenMsgSendType" BO_ 1925 "event";
+
+VAL_ 16 reason 6 "COMMS_LOSS" 5 "PI_REQUEST" 4 "NODE_FAULT" 1 "BUTTON" ;
+VAL_ 32 mode 6 "FAULT" 5 "DOCKED" 4 "RETURN" 3 "SPOT_CLEAN" 2 "PATROL" 1 "MAPPING" 0 "IDLE" ;
+VAL_ 272 run 1 "ON" 0 "OFF" ;
+VAL_ 288 request 5 "SET_WAKE" 4 "NANO_RAIL_OFF" 3 "NANO_RAIL_ON" 2 "CANCEL_POWER_DOWN" 1 "OK_TO_POWER_DOWN" 0 "NONE" ;
+VAL_ 304 led_pattern 4 "PULSE" 3 "FAST_BLINK" 2 "SLOW_BLINK" 1 "SOLID" 0 "OFF" ;
+VAL_ 304 led_color 5 "PURPLE" 4 "RED" 3 "YELLOW" 2 "BLUE" 1 "GREEN" 0 "WHITE" ;
+VAL_ 304 buzzer 4 "ERROR" 3 "ALARM" 2 "DOUBLE_CHIRP" 1 "CHIRP" 0 "NONE" ;
+VAL_ 784 state 5 "FAULT" 4 "JAM" 3 "STOPPING" 2 "RUNNING" 1 "STARTING" 0 "OFF" ;
+VAL_ 800 charge_state 6 "FAULT_OTHER" 5 "FAULT_TEMP" 4 "DONE" 3 "CV" 2 "CC" 1 "PRECHARGE" 0 "NOT_CHARGING" ;
+VAL_ 800 wake_reason 4 "CHARGE_DONE" 3 "WIFI" 2 "BUTTON" 1 "SCHEDULE" 0 "POWER_ON" ;
+VAL_ 1793 state 4 "STANDBY" 3 "FAULT" 2 "DEGRADED" 1 "OK" 0 "BOOT" ;
+VAL_ 1794 state 4 "STANDBY" 3 "FAULT" 2 "DEGRADED" 1 "OK" 0 "BOOT" ;
+VAL_ 1795 state 4 "STANDBY" 3 "FAULT" 2 "DEGRADED" 1 "OK" 0 "BOOT" ;
+VAL_ 1796 state 4 "STANDBY" 3 "FAULT" 2 "DEGRADED" 1 "OK" 0 "BOOT" ;
+VAL_ 1797 state 4 "STANDBY" 3 "FAULT" 2 "DEGRADED" 1 "OK" 0 "BOOT" ;
+VAL_ 1922 reset_reason 4 "SOFTWARE" 3 "PANIC" 2 "WATCHDOG" 1 "BROWNOUT" 0 "POWER_ON" ;
+VAL_ 1923 reset_reason 4 "SOFTWARE" 3 "PANIC" 2 "WATCHDOG" 1 "BROWNOUT" 0 "POWER_ON" ;
+VAL_ 1924 reset_reason 4 "SOFTWARE" 3 "PANIC" 2 "WATCHDOG" 1 "BROWNOUT" 0 "POWER_ON" ;
+VAL_ 1925 reset_reason 4 "SOFTWARE" 3 "PANIC" 2 "WATCHDOG" 1 "BROWNOUT" 0 "POWER_ON" ;

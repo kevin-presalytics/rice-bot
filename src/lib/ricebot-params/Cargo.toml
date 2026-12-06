@@ -1,0 +1,10 @@
+[package]
+name = "ricebot-params"
+version = "0.1.0"
+description = "Rice-Bot hardware constants and assumptions (docs/hardware-assumptions.md). no_std, no deps: shared by the firmware, the Pi nodes and the sim plant."
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Deliberately no dependencies, so it builds for any target.
+[dependencies]

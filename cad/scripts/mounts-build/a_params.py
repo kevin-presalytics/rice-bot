@@ -1,0 +1,45 @@
+# Mounting validation, step a: Params for the fixes (sources: cad/board-mounting-spec.md and the drawings in cad/vendor/datasheets/).
+exec(open("/home/kevin/projects/rice-bot/cad/scripts/mounts-build/lib_m.py").read())
+# the shelf rails under D36V50F5_B go first (their height follows dcdc50_b_z, which moves to the deck below)
+remove_feature(doc.PowerShelf, "RegulatorRails")
+SH.set("A%d" % (max(int(re.match(r"[A-Z]+(\d+)", x).group(1)) for x in SH.getUsedCells()) + 2),
+       "# Board mounting validation (2026-12-01): cad/board-mounting-spec.md, cad/mounting-validation.md, scripts/validate_mounts.py")
+# lidar: laser plane from the C1 datasheet; the lidar rises 0.7 so the scan plane (and max_part_z) stay where they were
+setp("lidar_scan_offset", "29.8", "RPLIDAR C1 datasheet p.18 (c1-ds.pdf): laser plane 29.8 above the base (was 30.5 from the STEP window)")
+setp("lidar_top_z", "140.7", "Highest point of the robot. Brief: 140; 140.7 since the mount validation (laser plane 29.8, not 30.5): keeps lidar_scan_z 129.2 and max_part_z")
+addp("lidar_screw_len", "8", "mm", "C1 base screws M2.5 x 8 (ISO 7380 button / ISO 4762), from below through the plate")
+addp("lidar_thread_max", "4", "mm", "C1 datasheet: M2.5 thread depth in the base <= 4 mm (longer screws damage the internals)")
+# drill-to-suit pads for unpublished hole patterns
+addp("mount_tol", "2", "mm", "+- tolerance of drill-to-suit pads for unpublished hole patterns (pad = boss + 2 x mount_tol)")
+addp("pilot_dia", "1.5", "mm", "Centre-mark pilot hole for drill-to-suit mounts: drill the insert hole at the measured position")
+addp("nano_insert_hole", "=pilot_dia", "mm", "Nano standoff holes: pilot until the owner measures the board; then set nano_hole_dx/dy and this to m25_insert_dia")
+addp("imu_insert_hole", "=pilot_dia", "mm", "IMU standoff holes: pilot (breakout not chosen); after measuring set imu_hole_dx and this to m2_insert_dia")
+addp("relay_insert_hole", "=pilot_dia", "mm", "Relay-socket standoff holes: pilot (socket not chosen); after measuring set relay_hole_inset and this to insert_dia")
+addp("fuse_insert_hole", "=pilot_dia", "mm", "Fuse-block bosses: pilot (block not chosen); after measuring set fuse_boss_inset and this to insert_dia")
+addp("fan_driver_insert_hole", "=pilot_dia", "mm", "Fan-driver bosses: pilot (driver not chosen); after measuring set driver_hole_inset and this to insert_dia")
+addp("cam_mount_tol", "=mount_tol", "mm", "Camera standoff pads +-; reduce if the FFC connector or back-side parts of the real board overlap a pad")
+# ESP32-C6-DevKitC-1 v1.2 drawing
+addp("devkit_ant_len", "6.35", "mm", "ESP32-C6-DevKitC-1 v1.2 drawing: the WROOM-1 antenna overhangs the PCB end by 6.35")
+addp("devkit_ant_w", "18", "mm", "WROOM-1 module width (DevKitC-1 drawing 18.00)")
+addp("devkit_ant_t", "0.93", "mm", "Module PCB + antenna trace in the overhang (vendor STEP esp32-c6-wroom-1: PCB 0.03-0.86, trace to 0.93)")
+setp("cradle_lip", "1.2", "Cradle lip height above the board underside; 2 -> 1.2 (mount validation): the DevKitC-1 antenna overhang starts pcb_t = 1.6 above the underside")
+# Pololu D36V28F5 drawing / STEP
+addp("d28_hole_dx", "13.46", "mm", "D36V28F5: 2 holes on a diagonal, (2.16, 2.16) and (15.62, 18.16) from the lower-left corner (Pololu STEP; drawing 13.5 x 16.0)")
+addp("d28_hole_dy", "16.0", "mm", "D36V28F5 hole spacing along the 20.3 side")
+addp("shelf_standoff", "=board_standoff", "mm", "M2 standoffs on the power shelf (D36V28F5 underside parts 1.1 tall)")
+# board envelopes and positions
+for k in ("sensor_node", "drive_node"):
+    set_part(k, "L", "51.8"); set_part(k, "W", "25.4"); set_part(k, "x", "9.7")
+    set_part(k, None, None, "ESP32-C6-DevKitC-1 v1.2 PCB 51.80 x 25.40 (Espressif drawing); antenna end +X (module overhangs devkit_ant_len, keep-out KO_CAN_Nodes); x 10 -> 9.7 so the overhang stays out of the bumper zone; mass §13")
+set_part("power_node", "L", "25.4"); set_part("power_node", "W", "51.8")
+set_part("power_node", None, None, "ESP32-C6-DevKitC-1 v1.2 PCB 25.40 x 51.80 (Espressif drawing), rotated; antenna end toward -Y (overhang devkit_ant_len, keep-out KO_CAN_Nodes); mass §13")
+set_part("dcdc50_b", "x", "-2"); set_part("dcdc50_b", "y", "90"); set_part("dcdc50_b", "z", "=board_z")
+set_part("dcdc50_b", None, None, "Vendor STEP D36V50F5; mass 7.0 g (Pololu #4091). Mount validation: moved from the power shelf (rails, no screws) to the left deck in front of the Nano, on 3 M2 standoffs")
+set_part("dcdc50_a", None, None, "Vendor STEP D36V50F5; mass 7.0 g (Pololu #4091). z = PCB underside (on the deck standoffs)")
+set_part("dcdc28", "y", "-72"); set_part("dcdc28", "z", "=lower_shelf_top + shelf_standoff")
+set_part("dcdc28", None, None, "Vendor STEP D36V28F5; mass 3.3 g (Pololu #3782). z = PCB underside, on 2 M2 standoffs on the shelf (y -75 -> -72: INA226 tie slot)")
+set_part("ina226", "y", "-98", "INA226 breakout approx (product not chosen, size unpublished); cradle + tie slots on the shelf; y -100 -> -98 (tie slots); mass PLACEHOLDER")
+set_part("charger", "L", "25.4", "Charger 25 Click, rotated: long side along Y. Width 25.4 (mikroBUS click standard); length 57 kept (size L) but the spec says size S 28.6 approx: VERIFY; mass PLACEHOLDER")
+doc.recompute()
+print("invalid:", [o.Name for o in doc.Objects if not o.isValid()])
+doc.save()

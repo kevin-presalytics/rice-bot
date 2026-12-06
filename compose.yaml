@@ -1,0 +1,147 @@
+# Rice-Bot simulation / development environment. See src/README.md.
+#
+# One container per computer on the real robot, plus Gazebo:
+#
+#   service       module (src/modules/…)   stands in for
+#   sim           ros                      the physical world (Gazebo Harmonic)
+#   pi            ros                      Raspberry Pi 4B (ROS 2 Jazzy, Nav2, Rust nodes)
+#   jetson        models                   Jetson Nano 2 GB (GStreamer + mock detector, no ROS)
+#   drive-node  ┐
+#   sensor-node │ firmware                 the four ESP32-C6 CAN nodes, running their
+#   vacuum-node │                          firmware logic as Linux binaries on vcan0
+#   power-node  ┘
+#   ros-mcp       tools/ros-mcp            nothing (dev tool: rosbridge + MCP server for Claude Code)
+#
+# Each module has its own Dockerfile with the module folder as the build
+# context; the shared crates in src/lib come in as the extra `lib` context.
+#
+# Networking: all services use the HOST network namespace, so they share the
+# host's `vcan0` and talk ROS/DDS + UDP over localhost. Run
+# `scripts/vcan-up.sh` once per boot first.
+
+name: ricebot
+
+x-uid-args: &uid-args
+  USER_UID: ${UID:-1000}
+  USER_GID: ${GID:-1000}
+
+x-dev: &dev
+  network_mode: host       # shared vcan0 + localhost UDP/DDS
+  ipc: host                # DDS shared-memory transport between containers
+  init: true
+  stdin_open: true
+  tty: true
+  command: ["sleep", "infinity"]   # dev containers idle; use `docker compose exec`
+
+x-ros: &ros
+  <<: *dev
+  image: ricebot/ros:jazzy
+  build:
+    context: ./src/modules/ros
+    additional_contexts:
+      lib: ./src/lib
+    args: *uid-args
+  working_dir: /workspace/src/modules/ros
+  environment:
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+    ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST   # don't leak DDS traffic onto the LAN
+    CAN_IFACE: ${CAN_IFACE:-vcan0}
+    SIM_WIRE_DIR: /run/ricebot/sim-wires
+    DISPLAY: ${DISPLAY:-:0}
+    QT_X11_NO_MITSHM: "1"
+  volumes:
+    - ./src:/workspace/src                  # live source (overlays the copy baked into the image)
+    - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    - cargo-registry:/home/dev/.cargo/registry
+    - ros-target:/home/dev/target
+    - ./run/sim-wires:/run/ricebot/sim-wires   # plant <-> node-sim sockets (ADR 0006)
+  devices:
+    - /dev/dri:/dev/dri      # Intel iGPU for Gazebo / RViz rendering
+  group_add:
+    - video
+    - ${RENDER_GID:-992}
+
+x-firmware: &firmware
+  <<: *dev
+  image: ricebot/firmware:latest
+  build:
+    context: ./src/modules/firmware
+    additional_contexts:
+      lib: ./src/lib
+    args: *uid-args
+  working_dir: /workspace/src/modules/firmware
+  volumes:
+    - ./src:/workspace/src
+    - cargo-registry:/home/dev/.cargo/registry
+    - firmware-target:/home/dev/target
+    - ./run/sim-wires:/run/ricebot/sim-wires
+  # Node sims run their firmware against the plant: build + run on `up`
+  # (they wait for the plant's socket and reconnect if it restarts).
+  command: ["bash", "-lc", "cargo run --release -p $${NODE}-node"]
+
+services:
+  sim:
+    <<: *ros
+
+  pi:
+    <<: *ros
+
+  jetson:
+    <<: *dev
+    image: ricebot/models:jp46
+    build:
+      context: ./src/modules/models
+      args: *uid-args
+    working_dir: /workspace/src/modules/models
+    environment:
+      # Where detections go: the Pi's vision_bridge (localhost in the sim).
+      DETECTION_DEST: ${DETECTION_DEST:-127.0.0.1:5600}
+    volumes:
+      - ./src:/workspace/src
+
+  # Dev tool, not a robot computer: rosbridge + ros-mcp so Claude Code can
+  # read topics, call services and send Nav2 goals (registered in .mcp.json as
+  # `ros`). Gazebo only through the topics ros_gz_bridge exposes. tools/README.md.
+  ros-mcp:
+    image: ricebot/ros-mcp:latest
+    build:
+      context: ./tools/ros-mcp
+      args: *uid-args
+    network_mode: host       # same localhost DDS graph as sim/pi; both ports bind 127.0.0.1
+    ipc: host                # Fast DDS shared memory with the ros containers
+    init: true
+    restart: unless-stopped
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+      MCP_PORT: ${ROS_MCP_PORT:-9000}
+
+  drive-node:
+    <<: *firmware
+    environment: &fw-env
+      NODE: drive
+      CAN_IFACE: ${CAN_IFACE:-vcan0}
+      SIM_WIRE_DIR: /run/ricebot/sim-wires
+
+  sensor-node:
+    <<: *firmware
+    environment:
+      <<: *fw-env
+      NODE: sensor
+
+  vacuum-node:
+    <<: *firmware
+    environment:
+      <<: *fw-env
+      NODE: vacuum
+
+  power-node:
+    <<: *firmware
+    environment:
+      <<: *fw-env
+      NODE: power
+
+volumes:
+  cargo-registry:
+  ros-target:
+  firmware-target:

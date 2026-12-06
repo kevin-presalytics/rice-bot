@@ -1,0 +1,9 @@
+Index
+CAN bus
+Transceivers
+Raspberry Pi 4B
+Jetson Nano 2GB
+Drive node
+Sensor node
+Vacuum node
+Power node

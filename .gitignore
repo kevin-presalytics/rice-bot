@@ -1,0 +1,112 @@
+# ---------- Secrets / local config ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+secrets.*
+credentials.*
+*.secret
+.claude/settings.local.json
+.claude/*.local.*
+
+# ---------- Rust ----------
+target/
+**/*.rs.bk
+*.pdb
+# Cargo.lock is kept (workspaces build binaries/firmware)
+# Embedded build artifacts
+*.elf
+*.bin
+*.hex
+*.map
+*.uf2
+
+# ---------- C / C++ ----------
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.d
+*.gch
+*.pch
+*.lo
+*.la
+*.slo
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+compile_commands.json
+.cache/
+.ccls-cache/
+
+# ---------- ROS 2 / colcon ----------
+build/
+install/
+log/
+**/ros2_ws/build/
+**/ros2_ws/install/
+**/ros2_ws/log/
+.colcon_install_layout
+COLCON_IGNORE_LOCAL
+*.bag
+*.db3
+*.mcap
+rosbag2_*/
+
+# ---------- Gazebo / sim ----------
+run/
+*.sdf.bak
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+tools/freecad-mcp/.venv/
+
+# ---------- FreeCAD ----------
+*.FCBak
+*.FCStd1
+*.FCStd.bak
+*.fcstd1
+*.Fcbak
+.~lock.*
+# Timestamped safety backups taken before scripting (see CLAUDE.md)
+cad/backup/
+# Generated drawing intermediates
+cad/drawings/build/
+# Generated reports/exports are regenerated from the .FCStd
+# (cad/exports/ is NOT ignored: STEP/STL are print/sim deliverables)
+
+# ---------- Docker ----------
+docker-compose.override.yml
+compose.override.yaml
+
+# ---------- Editors / OS ----------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.log

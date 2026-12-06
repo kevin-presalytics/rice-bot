@@ -1,0 +1,16 @@
+# ros module: everything that runs on the Raspberry Pi 4B (ROS 2 Jazzy).
+# Rust ROS nodes (r2r) and Pi-side tools live in crates/; the colcon
+# workspace (ricebot_msgs, ricebot_bringup) will live in ros2_ws/.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+ricebot-can = { path = "../../lib/ricebot-can" }
+ricebot-params = { path = "../../lib/ricebot-params" }
+ricebot-sim-wire = { path = "../../lib/ricebot-sim-wire" }

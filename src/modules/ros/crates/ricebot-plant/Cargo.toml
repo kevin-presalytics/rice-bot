@@ -1,0 +1,16 @@
+[package]
+name = "ricebot-plant"
+version = "0.1.0"
+description = "Simulation plant (ADR 0006/0007): plays the hardware of the four ESP32 nodes against Gazebo. Motor, fan, battery and charger models; per-node Unix sockets; rice pickup."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ricebot-params.workspace = true
+ricebot-sim-wire = { workspace = true, features = ["serde"] }
+r2r = "0.9.7"
+futures = "0.3"
+anyhow = "1"
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+socket2 = { version = "0.5", features = ["all"] }

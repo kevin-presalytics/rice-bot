@@ -1,0 +1,303 @@
+# -*- coding: utf-8 -*-
+"""Rice-Bot saved views.
+
+A small non-modal panel listing named views of cad/rice-bot.FCStd. Double-click a
+view (or select it and press Apply) to restore its camera, visibility and, for
+special views, a clipping section or a temporary exploded layout.
+
+Views live in cad/macros/ricebot_views.json next to this macro:
+  - "baseline": the curated default visibility (object Name -> bool)
+  - "views": built-in and user-saved views
+"Save current..." stores the current camera and visible objects as a new view.
+
+The exploded view adds temporary links in a group named "_Exploded_TEMP" and hides
+the originals. Any other view, or "Reset", removes them. Don't save the document
+while it's exploded.
+
+Install: Macro > Macros... > choose this file > Execute (or add it to a toolbar via
+Tools > Customize > Macros).
+"""
+import json
+import os
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui
+
+DOC_NAME = "rice_bot"
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else ""
+TEMP_GROUP = "_Exploded_TEMP"
+
+# Explode offsets per top-level printed/envelope sub-group label (mm).
+EXPLODE = {
+    "Shell": (0, 0, 240),
+    "Upper": (0, 0, 130),
+    "Compute": (0, 0, 130),
+    "CAN_Nodes": (0, 0, 130),
+    "Sensors": (0, 0, 130),
+    "Vacuum001": (0, 0, 60),
+    "Vacuum": (0, 0, 60),
+    "Power": (0, 0, 25),
+    "Chassis": (0, 0, 0),
+    "Drive": (0, 0, 0),
+}
+
+
+def _doc():
+    d = App.ActiveDocument
+    if d is None or d.Name != DOC_NAME:
+        try:
+            d = App.getDocument(DOC_NAME)
+        except Exception:
+            d = None
+    return d
+
+
+def _json_path(doc=None):
+    doc = doc or _doc()
+    if doc is not None and doc.FileName:
+        p = os.path.join(os.path.dirname(doc.FileName), "macros", "ricebot_views.json")
+        if os.path.exists(p):
+            return p
+    return os.path.join(HERE, "ricebot_views.json")
+
+
+def load_views():
+    with open(_json_path()) as f:
+        return json.load(f)
+
+
+def save_views(data):
+    with open(_json_path(), "w") as f:
+        json.dump(data, f, indent=1)
+
+
+def _by_label(doc, label):
+    objs = doc.getObjectsByLabel(label)
+    return objs[0] if objs else None
+
+
+def _descendants(obj):
+    out = []
+    for c in getattr(obj, "Group", []) or []:
+        out.append(c)
+        out.extend(_descendants(c))
+    return out
+
+
+def clear_temp(doc):
+    g = doc.getObject(TEMP_GROUP)
+    if g is not None:
+        for o in list(g.Group):
+            doc.removeObject(o.Name)
+        doc.removeObject(g.Name)
+        doc.recompute()
+
+
+def clear_clip():
+    try:
+        Gui.ActiveDocument.ActiveView.toggleClippingPlane(0)
+    except Exception:
+        pass
+
+
+def apply_visibility(doc, data, view):
+    base = data.get("baseline", {})
+    vis = view.get("visible")
+    if vis is not None:  # explicit list (user-saved views)
+        vset = set(vis)
+        for o in doc.Objects:
+            if o.Name == TEMP_GROUP:
+                continue
+            try:
+                o.ViewObject.Visibility = o.Name in vset
+            except Exception:
+                pass
+        return
+    # baseline, then hide/show whole groups by label
+    for o in doc.Objects:
+        if o.Name in base:
+            try:
+                o.ViewObject.Visibility = base[o.Name]
+            except Exception:
+                pass
+    for lbl in view.get("hide_groups", []):
+        g = _by_label(doc, lbl)
+        if g is None:
+            continue
+        g.ViewObject.Visibility = False
+        for c in _descendants(g):
+            try:
+                c.ViewObject.Visibility = False
+            except Exception:
+                pass
+    for lbl in view.get("show_groups", []):
+        g = _by_label(doc, lbl)
+        if g is None:
+            continue
+        g.ViewObject.Visibility = True
+        for c in _descendants(g):
+            try:
+                # respect baseline for helpers (e.g. mirror sources) unless listed
+                c.ViewObject.Visibility = base.get(c.Name, True)
+            except Exception:
+                pass
+
+
+def apply_camera(view):
+    v = Gui.ActiveDocument.ActiveView
+    cam = view.get("camera")
+    if cam:
+        v.setCamera(cam)
+        return
+    orient = view.get("orient", "isometric")
+    getattr(v, {
+        "isometric": "viewIsometric", "top": "viewTop", "bottom": "viewBottom",
+        "front": "viewFront", "rear": "viewRear", "left": "viewLeft",
+        "right": "viewRight", "axonometric": "viewAxonometric",
+    }.get(orient, "viewIsometric"))()
+    v.fitAll()
+
+
+def apply_section(view):
+    sec = view.get("section")
+    if not sec:
+        return
+    # clip plane normal = Z axis of the placement; rotate so it points along the given axis
+    axis = sec.get("axis", "y")
+    off = float(sec.get("offset", 0.0))
+    rot = {"x": App.Rotation(App.Vector(0, 1, 0), 90),
+           "y": App.Rotation(App.Vector(1, 0, 0), 90),  # verified on screen: shows the cut, viewed from robot right
+           "z": App.Rotation()}[axis]
+    pos = App.Vector(*(off if a == axis else 0.0 for a in "xyz"))
+    Gui.ActiveDocument.ActiveView.toggleClippingPlane(1, False, True, App.Placement(pos, rot))
+
+
+def apply_explode(doc, view):
+    if not view.get("explode"):
+        return
+    g = doc.addObject("App::DocumentObjectGroup", TEMP_GROUP)
+    for top in ("Envelopes", "Printed"):
+        t = _by_label(doc, top)
+        if t is None:
+            continue
+        for sub in t.Group:
+            off = EXPLODE.get(sub.Label, (0, 0, 0))
+            for o in _descendants(sub):
+                if not hasattr(o, "Shape") or o.isDerivedFrom("App::DocumentObjectGroup"):
+                    continue
+                try:
+                    if not o.ViewObject.Visibility:
+                        continue
+                except Exception:
+                    continue
+                lk = doc.addObject("App::Link", "XL_" + o.Name)
+                lk.LinkedObject = o
+                lk.LinkPlacement = App.Placement(App.Vector(*off), App.Rotation())
+                try:
+                    lk.ViewObject.ShapeColor = o.ViewObject.ShapeColor
+                except Exception:
+                    pass
+                g.addObject(lk)
+                o.ViewObject.Visibility = False
+    doc.recompute()
+
+
+def apply_view(name):
+    doc = _doc()
+    if doc is None:
+        App.Console.PrintError("RiceBotViews: open cad/rice-bot.FCStd first\n")
+        return
+    data = load_views()
+    view = next((v for v in data["views"] if v["name"] == name), None)
+    if view is None:
+        App.Console.PrintError("RiceBotViews: no view %r\n" % name)
+        return
+    App.setActiveDocument(doc.Name)
+    Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    clear_temp(doc)
+    clear_clip()
+    apply_visibility(doc, data, view)
+    apply_explode(doc, view)
+    apply_camera(view)
+    apply_section(view)
+    App.Console.PrintMessage("RiceBotViews: %s\n" % name)
+
+
+def save_current(name, note=""):
+    doc = _doc()
+    data = load_views()
+    v = Gui.ActiveDocument.ActiveView
+    visible = [o.Name for o in doc.Objects
+               if o.Name != TEMP_GROUP and getattr(o, "ViewObject", None) and o.ViewObject.Visibility]
+    data["views"] = [x for x in data["views"] if x["name"] != name]
+    data["views"].append({"name": name, "note": note or "user-saved",
+                          "camera": v.getCamera(), "visible": visible, "user": True})
+    save_views(data)
+
+
+class ViewsPanel(QtGui.QWidget):
+    def __init__(self):
+        super().__init__(Gui.getMainWindow(), QtCore.Qt.Tool)
+        self.setWindowTitle("Rice-Bot views")
+        self.resize(300, 420)
+        lay = QtGui.QVBoxLayout(self)
+        self.list = QtGui.QListWidget()
+        lay.addWidget(self.list)
+        row = QtGui.QHBoxLayout()
+        for txt, fn in (("Apply", self.on_apply), ("Save current...", self.on_save),
+                        ("Delete", self.on_delete), ("Reset", self.on_reset)):
+            b = QtGui.QPushButton(txt)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.list.itemDoubleClicked.connect(lambda _i: self.on_apply())
+        self.reload()
+
+    def reload(self):
+        self.list.clear()
+        for v in load_views()["views"]:
+            it = QtGui.QListWidgetItem(v["name"] + ("  ★" if v.get("user") else ""))
+            it.setData(QtCore.Qt.UserRole, v["name"])
+            it.setToolTip(v.get("note", ""))
+            self.list.addItem(it)
+
+    def _current(self):
+        it = self.list.currentItem()
+        return it.data(QtCore.Qt.UserRole) if it else None
+
+    def on_apply(self):
+        n = self._current()
+        if n:
+            apply_view(n)
+
+    def on_save(self):
+        n, ok = QtGui.QInputDialog.getText(self, "Save view", "Name:")
+        if ok and n:
+            save_current(n)
+            self.reload()
+
+    def on_delete(self):
+        n = self._current()
+        if not n:
+            return
+        data = load_views()
+        v = next((x for x in data["views"] if x["name"] == n), None)
+        if v and not v.get("user"):
+            QtGui.QMessageBox.information(self, "Rice-Bot views", "Built-in views can't be deleted.")
+            return
+        data["views"] = [x for x in data["views"] if x["name"] != n]
+        save_views(data)
+        self.reload()
+
+    def on_reset(self):
+        apply_view("Default")
+
+
+if App.GuiUp and __name__ in ("__main__", "RiceBotViews"):
+    try:
+        _RICEBOT_VIEWS_PANEL.close()  # noqa: F821
+    except Exception:
+        pass
+    _RICEBOT_VIEWS_PANEL = ViewsPanel()
+    _RICEBOT_VIEWS_PANEL.show()

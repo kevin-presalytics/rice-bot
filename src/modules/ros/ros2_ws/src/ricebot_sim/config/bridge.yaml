@@ -1,0 +1,51 @@
+# ros_gz_bridge: which Gazebo topics appear in ROS 2 (and vice versa).
+#
+# In the real robot these come from different places; the sim stands in:
+#   /scan                lidar USB → sllidar_ros2 on the Pi       (same topic)
+#   /imu                 sensor node → CAN IMU_GYRO/ACCEL → can_bridge
+#   /odom, /tf           drive node → CAN WHEEL_ODOM → can_bridge (+ EKF)
+#   /cmd_vel             can_bridge → CAN DRIVE_CMD → drive node  (gz_diff_drive stand-in: cmd_vel_watchdog)
+#   /bumpers             sensor node → CAN BUMP_CLIFF → can_bridge (ricebot_msgs/Bumpers).
+#                        The raw gz contact sensors are plant inputs (/sim/*).
+#
+# This file holds the topics common to both drive modes; sim.launch.py adds
+# bridge_diff_drive.yaml (sim_drive:=gz_diff_drive, stand-ins) or
+# bridge_plant.yaml (sim_drive:=plant, full chain, ADR 0007).
+#   /camera/*            CSI → Nano (not ROS!); bridged here for debugging
+#                        only. The Nano path (GStreamer stream) comes later.
+- ros_topic_name: /clock
+  gz_topic_name: /clock
+  ros_type_name: rosgraph_msgs/msg/Clock
+  gz_type_name: gz.msgs.Clock
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /scan
+  gz_topic_name: /scan
+  ros_type_name: sensor_msgs/msg/LaserScan
+  gz_type_name: gz.msgs.LaserScan
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /camera/image_raw
+  gz_topic_name: /camera/image_raw
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /camera/camera_info
+  gz_topic_name: /camera/camera_info
+  ros_type_name: sensor_msgs/msg/CameraInfo
+  gz_type_name: gz.msgs.CameraInfo
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /overhead/image
+  gz_topic_name: /overhead/image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /joint_states
+  gz_topic_name: /joint_states
+  ros_type_name: sensor_msgs/msg/JointState
+  gz_type_name: gz.msgs.Model
+  direction: GZ_TO_ROS
+

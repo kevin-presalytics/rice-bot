@@ -1,0 +1,16 @@
+[package]
+name = "can-bridge"
+version = "0.1.0"
+description = "N1 can_bridge: the Pi's only CAN user. CAN frames <-> ROS topics (ros2-architecture.md §4)."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ricebot-can.workspace = true
+ricebot-params.workspace = true
+r2r = "0.9.7"
+socketcan = "3"
+embedded-can = "0.4"
+futures = "0.3"
+anyhow = "1"

@@ -1,0 +1,6 @@
+# Pins the Rust toolchain for this module; the module's Dockerfile installs it.
+[toolchain]
+channel = "1.95"
+components = ["rustfmt", "clippy", "rust-src"]
+targets = ["riscv32imac-unknown-none-elf"]   # ESP32-C6 (also used to check src/lib stays no_std)
+profile = "minimal"

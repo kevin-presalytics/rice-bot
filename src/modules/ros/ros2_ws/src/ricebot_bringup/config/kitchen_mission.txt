@@ -1,0 +1,82 @@
+# mission_manager plan for the sim kitchen (ADR 0007 §5).
+#
+# On the robot the cleaning targets come from semantic_map (/hotspots, from the
+# Nano's rice detections). The sim has no vision pipeline yet, so the targets
+# are listed here by hand, around where kitchen.sdf scatters the rice.
+#
+# Coordinates are WORLD (Gazebo) metres / degrees; `origin` is the dock pose in
+# the world (= where the map frame starts, slam.md "map_start_at_dock"), and
+# mission_manager converts everything to the map frame with it.
+#
+#   origin  x y yaw            robot pose on the dock (front against the pad)
+#   nav     x y yaw            Nav2 goal, vacuum off
+#   clean   x y yaw            Nav2 goal, vacuum on
+#   lane    x1 y1 x2 y2        Nav2 to the lane start (vacuum off), then the
+#                              controller follows the straight line, vacuum on
+#   plunge  x y yaw dist       Nav2 to x y yaw (vacuum on), then drive straight
+#                              ahead `dist` m with toe_kick_approach (stops on
+#                              the bumper), and back out
+#   push    x y yaw dist       Nav2 to x y yaw (vacuum off), then drive straight
+#                              ahead `dist` m pushing whatever is in front (a
+#                              bowl), ignoring the bumper; back off 0.10 m
+#   poke    x y yaw back       like plunge, aimed so the nozzle line passes over
+#                              (x, y): start `back` m short of it, heading yaw
+#   dock                       return to the dock and charge
+#
+# Reachability: with the 0.35 m D-shaped body and the bowls 7 cm from the
+# toe-kick, only ~12 of the 38 grains can get under the nozzle at all (the rest
+# sit between the bowls or between a bowl and the cabinet). The steps below
+# target those; see ADR 0007 §9.
+
+origin -1.825 -1.0 180
+
+# South of the bowls: east-west lanes 5 cm apart (capture width 70 mm, A-V12).
+# The top lane keeps the body 2 cm clear of the bowls.
+lane   -0.35 0.60  0.65 0.60
+lane    0.65 0.65 -0.35 0.65
+lane   -0.35 0.70  0.65 0.70
+# Head-on pokes up into the gaps near the bowls.
+poke    0.09  0.758 90 0.25
+poke    0.313 0.818 90 0.30
+# West of the bowls: north-south strips up to and under the toe-kick.
+nav    -0.12 0.55  90
+plunge -0.12 0.80  90 0.45
+nav    -0.25 0.55  90
+plunge -0.25 0.80  90 0.45
+
+# Move the bowls (ADR 0008). They are 7 cm apart, too close for the robot to
+# get between them, so the robot pushes them as a pair: from the east, bowl 1
+# (0.40) closes the gap and pushes bowl 0 (0.15) with it. 0.86 m of travel =
+# 0.16 m approach + 0.70 m of pushing -> bowl 1 at -0.30, bowl 0 at -0.48,
+# over the strips just cleaned above.
+nav     0.70 0.60  90
+push    0.70 0.97 180 0.86
+# The freed band, north-south strips 6 cm apart (capture 70 mm) up to and
+# under the toe-kick.
+nav    -0.01 0.60  90
+plunge -0.01 0.80  90 0.45
+nav     0.05 0.60  90
+plunge  0.05 0.80  90 0.45
+nav     0.11 0.60  90
+plunge  0.11 0.80  90 0.45
+nav     0.17 0.60  90
+plunge  0.17 0.80  90 0.45
+nav     0.23 0.60  90
+plunge  0.23 0.80  90 0.45
+nav     0.29 0.60  90
+plunge  0.29 0.80  90 0.45
+nav     0.35 0.60  90
+plunge  0.35 0.80  90 0.45
+nav     0.41 0.60  90
+plunge  0.41 0.80  90 0.45
+nav     0.47 0.60  90
+plunge  0.47 0.80  90 0.45
+nav     0.53 0.60  90
+plunge  0.53 0.80  90 0.45
+# Put them back: from the west, bowl 0 returns to 0.15 (0.14 m approach +
+# 0.63 m). The bowls stay touching, so bowl 1 ends 7 cm west of where it
+# started (0.33, not 0.40): a push can close a gap but not reopen it.
+nav    -0.76 0.60  90
+push   -0.76 0.97   0 0.77
+
+dock

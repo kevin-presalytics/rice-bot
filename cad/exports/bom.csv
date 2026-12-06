@@ -1,0 +1,106 @@
+Item,Name,Qty,Type,Material,Mass each (g),Mass total (g),Source / supplier part,Datasheet URL,BOM ref,Print file (STL path) / notes
+P01,SwingArm_L,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",4.8,4.8,printed in house (PETG),,7.1,cad/exports/stl/SwingArm_L.stl
+P02,ArmBracket_L,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",8.2,8.2,printed in house (PETG),,7.1,cad/exports/stl/ArmBracket_L.stl
+P03,SwingArm_R,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",4.8,4.8,printed in house (PETG),,7.1,cad/exports/stl/SwingArm_R.stl
+P04,ArmBracket_R,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",8.2,8.2,printed in house (PETG),,7.1,cad/exports/stl/ArmBracket_R.stl
+P05,BatteryTray,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",8.6,8.6,printed in house (PETG),,7.1,cad/exports/stl/BatteryTray.stl
+P06,ToFMount_L,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",1.2,1.2,printed in house (PETG),,7.1,cad/exports/stl/ToFMount_L.stl
+P07,ToFMount_R,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",1.2,1.2,printed in house (PETG),,7.1,cad/exports/stl/ToFMount_R.stl
+P08,BasePlate_Left,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",80.2,80.2,printed in house (PETG),,7.1,cad/exports/stl/BasePlate_Left.stl
+P09,BasePlate_Right,1,Printed,"PETG, 40% infill, 3 perimeters (effective fill factor Params.petg_fill)",55.1,55.1,printed in house (PETG),,7.1,cad/exports/stl/BasePlate_Right.stl
+P10,PowerShelf,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",11.1,11.1,printed in house (PETG),,7.1,cad/exports/stl/PowerShelf.stl
+P11,VacNodeMount,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",2.7,2.7,printed in house (PETG),,7.1,cad/exports/stl/VacNodeMount.stl
+P12,Duct,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",22.5,22.5,printed in house (PETG),,7.1,cad/exports/stl/Duct.stl
+P13,Bin,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",19.7,19.7,printed in house (PETG),,7.1,cad/exports/stl/Bin.stl
+P14,FilterFrame,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",0.8,0.8,printed in house (PETG),,7.1,cad/exports/stl/FilterFrame.stl
+P15,BinLid,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",6.8,6.8,printed in house (PETG),,7.1,cad/exports/stl/BinLid.stl
+P16,FanShroud,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",11.9,11.9,printed in house (PETG),,7.1,cad/exports/stl/FanShroud.stl
+P17,Nozzle,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",22.6,22.6,printed in house (PETG),,7.1,cad/exports/stl/Nozzle.stl
+P18,LidarMount,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",24.9,24.9,printed in house (PETG),,7.1,cad/exports/stl/LidarMount.stl
+P19,CameraBracket,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",3.2,3.2,printed in house (PETG),,7.1,cad/exports/stl/CameraBracket.stl
+P20,Bumper_L,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",25.0,25.0,printed in house (PETG),,7.1,cad/exports/stl/Bumper_L.stl
+P21,Bumper_R,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",25.0,25.0,printed in house (PETG),,7.1,cad/exports/stl/Bumper_R.stl
+P22,BumperSplice,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",0.8,0.8,printed in house (PETG),,7.1,cad/exports/stl/BumperSplice.stl
+P23,BumperGuide_L,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",1.7,1.7,printed in house (PETG),,7.1,cad/exports/stl/BumperGuide_L.stl
+P24,BumperGuide_R,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",1.7,1.7,printed in house (PETG),,7.1,cad/exports/stl/BumperGuide_R.stl
+P25,UpperDeck_Left,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",61.7,61.7,printed in house (PETG),,7.1,cad/exports/stl/UpperDeck_Left.stl
+P26,UpperDeck_Right,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",60.1,60.1,printed in house (PETG),,7.1,cad/exports/stl/UpperDeck_Right.stl
+P27,SwitchMount_L,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",2.1,2.1,printed in house (PETG),,7.1,cad/exports/stl/SwitchMount_L.stl
+P28,SwitchMount_R,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",2.1,2.1,printed in house (PETG),,7.1,cad/exports/stl/SwitchMount_R.stl
+P29,Shell_FrontLeft,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",26.9,26.9,printed in house (PETG),,7.1,cad/exports/stl/Shell_FrontLeft.stl
+P30,Shell_RearLeft,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",70.2,70.2,printed in house (PETG),,7.1,cad/exports/stl/Shell_RearLeft.stl
+P31,Shell_RearRight,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",72.3,72.3,printed in house (PETG),,7.1,cad/exports/stl/Shell_RearRight.stl
+P32,Shell_FrontRight,1,Printed,"PETG, 3 perimeters + 40% infill (effective fill factor Params.print_fill = 0.55)",27.1,27.1,printed in house (PETG),,7.1,cad/exports/stl/Shell_FrontRight.stl
+B01,Raspberry Pi 4B (4 GB or more),1,Bought,"PCB FR4 + components (mass includes the heatsink/fan, BOM 1.4, not modeled)",50.0,50.0,Raspberry Pi 4 Model B,https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-product-brief.pdf https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf,1.1,detailed vendor model; mass includes the heatsink/fan (B33)
+B02,Jetson Nano 2 GB dev kit,1,Bought,dev kit: PCB + aluminium heatsink + fan,150.0,150.0,NVIDIA Jetson Nano 2 GB Developer Kit (owned),https://developer.nvidia.com/embedded/learn/jetson-nano-2gb-devkit-user-guide,1.2,"NVIDIA vendor STEP (P3541 v1.1; USB 3.0 connector missing: placeholder keep-out); holes 4 x Ø2.75 on 86 x 58 from the model, M2.5 inserts; mass estimate"
+B03,CANable 2.0 USB-CAN adapter,1,Bought,PCB FR4 + components,10.0,10.0,Openlight Labs CANable 2.0 (USB-C),https://canable.io/,3.4,"bom.md qty 2 (1 robot + 1 bench); under the deck on BasePlate_Right, on edge in a channel with 2 snap clips"
+B04,RPLIDAR C1 lidar,1,Bought,"plastic housing, motor, optics",110.0,110.0,Slamtec RPLIDAR C1,https://www.slamtec.com/en/C1/Spec https://files.waveshare.com/wiki/RPLIDAR-C1/SLAMTEC_rplidar_datasheet_C1_v1.0_en.pdf,2.1,
+B05,RPLIDAR C1 USB adapter board,1,Bought,PCB FR4 + components,10.0,10.0,included with the RPLIDAR C1,https://www.slamtec.com/en/C1/Spec https://files.waveshare.com/wiki/RPLIDAR-C1/SLAMTEC_rplidar_datasheet_C1_v1.0_en.pdf,2.1,comes with B04
+B06,"IMX219 camera, 120 deg lens",1,Bought,PCB + M12 lens,5.0,5.0,Waveshare IMX219-120,https://www.waveshare.com/imx219-120-camera.htm,2.2,
+B07,IMU breakout ICM-42688-P,1,Bought,PCB FR4 breakout,2.0,2.0,ICM-42688-P SPI breakout (product not fixed),https://invensense.tdk.com/products/motion-tracking/6-axis/icm-42688-p/,2.4,
+B08,ToF cliff sensor VL53L4CD,2,Bought,PCB FR4 breakout,2.0,4.0,VL53L4CD breakout (or VL6180X),https://www.st.com/en/imaging-and-photonics-solutions/vl53l4cd.html,2.5,
+B09,Lever microswitch,4,Bought,plastic microswitch,2.1,8.4,"lever microswitch, pack of 10 (bumper 2, wheel drop 2)","none published (generic part, product not chosen) none: switch chosen (placeholder)",2.6,levers modeled on the 2 bumper switches
+B10,ESP32-C6-DevKitC-1 (N8) node board,3,Bought,PCB FR4 + components,8.0,24.0,Espressif ESP32-C6-DevKitC-1-N8,https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html,3.1,"sensor, drive, power nodes; bom.md qty 5 (+ bench, spare)"
+B11,ESP32-C6 SuperMini node board,1,Bought,PCB FR4 + components,3.0,3.0,ESP32-C6 SuperMini,https://www.espboards.dev/esp32/esp32-c6-super-mini/,3.2,vacuum node; bom.md qty 2 (+ spare)
+B12,CAN transceiver SN65HVD230 breakout,4,Bought,PCB FR4 breakout,3.0,12.0,TI SN65HVD230 breakout (e.g. Waveshare),https://www.ti.com/product/SN65HVD230,3.3,"bom.md qty 6 (+ bench, spare)"
+B13,"Drive motor JGB37-520 12 V 178 rpm, encoder",2,Bought,"steel/brass gearbox, DC motor, encoder",170.0,340.0,"JGB37-520 12 V ~178 rpm, Hall encoder",https://abra-electronics.com/electromechanical/motors/gear-motors/metal-gearmotors/jgb37-520-series/jgb37-520-6v45-e-6v-45rpm-jgb37-520-high-torque-class-geared-motor-with-encoderand-wires.html,4.1,right unit = link of the left (DriveUnit_R)
+B14,Wheel hub 6 mm D-shaft,2,Bought,aluminium,6.8,13.6,Pololu universal aluminium hub 6 mm,https://www.pololu.com/product/1083,4.2,right via DriveUnit_R
+B15,Wheel 65-70 mm rubber,2,Bought,rubber tyre + plastic rim (assumed),40.0,80.0,65-70 mm rubber wheel (product not chosen),"none published (generic part, product not chosen)",4.2,right via DriveUnit_R; size ASSUMED
+B16,Ball caster 3/4 in metal,1,Bought,steel ball + steel housing,30.0,30.0,Pololu #955,https://www.pololu.com/product/955,4.3,
+B17,Motor driver DRV8874 carrier,2,Bought,PCB FR4 + components,0.9,1.8,Pololu #4035,https://www.pololu.com/product/4035,4.4,
+B18,Vacuum blower WS7040-12V,1,Bought,plastic housing + BLDC motor,100.0,100.0,Wonsmart WS7040-12V brushless blower,https://pdf.directindustry.com/pdf/zhejiang-weicheng-blower-co-ltd/wm7040-12v/4571541-1105264.html,5.1,
+B19,Blower driver board (WS7040),1,Bought,PCB FR4 + components,100.0,100.0,driver board sold with the WS7040,https://pdf.directindustry.com/pdf/zhejiang-weicheng-blower-co-ltd/wm7040-12v/4571541-1105264.html,5.1,
+B20,Filter sheet (cut to fit),1,Bought,polyester felt filter (placeholder),0.5,0.5,replacement vacuum filter sheet,"none published (generic part, product not chosen)",5.4,placeholder 1.5 mm
+B21,Battery 12.8 V 4S LiFePO4 ~6 Ah with BMS,1,Bought,LiFePO4 cells + BMS,600.0,600.0,ready-made 4S LFP pack (buy after the vacuum test),https://mantech.co.za/Datasheets/Products/r-lfp12.8v6ah-230619a.pdf,6.1,shape not chosen
+B22,Charger MikroE Charger 25 Click,1,Bought,PCB FR4 + components,10.0,10.0,MikroE Charger 25 Click (BQ25792),https://www.mikroe.com/charger-25-click https://www.mouser.com/datasheet/2/272/Charger_25_Click-3318480.pdf,6.2,
+B23,Qi receiver 15 W (coil + board),1,Bought,copper coil + ferrite; PCB,30.0,30.0,"15 W Qi receiver module, 5-12 V out",https://www.microchip.com/en-us/development-tool/QI-WIRELESS-15W-RECEIVER,6.3,
+B24,Battery monitor INA226 breakout,1,Bought,PCB FR4 breakout,3.0,3.0,INA226 breakout + shunt,https://www.ti.com/product/INA226,6.6,
+B25,5 V regulator Pololu D36V50F5,2,Bought,PCB FR4 + components,7.0,14.0,Pololu #4091,https://www.pololu.com/product/4091,6.8,
+B26,5 V regulator Pololu D36V28F5,1,Bought,PCB FR4 + components,3.3,3.3,Pololu #3782,https://www.pololu.com/product/3782,6.9,
+B27,"E-stop 22 mm latching, NC + NO",1,Bought,plastic + contact block,40.0,40.0,22 mm mushroom e-stop (product not chosen),"none published (generic part, product not chosen)",6.10,
+B28,Relay 12 V 30-40 A + socket,1,Bought,plastic + copper coil,20.0,20.0,12 V automotive relay + socket,"none published (generic part, product not chosen)",6.11,
+B29,Mini blade fuse block 4-6 way,1,Bought,plastic + brass,20.0,20.0,mini blade fuse block,"none published (generic part, product not chosen)",6.14,fuses: B45
+B30,"Inlet flap, silicone sheet 0.5 mm",1,Bought,silicone sheet 0.5 mm (placeholder),0.3,0.3,silicone or mylar sheet (not in bom.md yet),"none published (generic part, product not chosen)",-,placeholder
+B31,"Foam gasket tape, EPDM closed-cell 1.5 mm",2,Bought,EPDM closed-cell foam tape (placeholder),0.2,0.4,EPDM foam tape (not in bom.md yet),"none published (generic part, product not chosen)",-,"2 pieces: duct-bin, fan inlet"
+B32,microSD card 64 GB A2,2,Bought,,,,64 GB A2 / U3 microSD,,1.3,not modeled; Pi + Nano
+B33,"Pi heatsink + 5 V fan, low profile",1,Bought,,,,product not chosen,,1.4,"not modeled: space reserved (KeepOuts PiCoolerZone), mass in B01"
+B34,Nano fan 40 mm 5 V,1,Bought,,,,40 mm 5 V fan,,1.5,not modeled (NanoFanAir keep-out); mass in B02
+B35,Ethernet cable Cat6 flat ~0.3 m,1,Bought,,,,Cat6 flat patch cable,,1.6,not modeled (PiPortCables keep-out)
+B36,"USB-A to USB-C cable, short",1,Bought,,,,"for the CANable 2.0 (USB-C, canable.io); right-angle USB-C end; route ~17 cm, so >= 25 cm for slack when the deck is lifted (PLACEHOLDER)",,-,not modeled; not in bom.md yet
+B37,CSI ribbon 15-pin 1 mm 30 cm,1,Bought,,,,15-pin FFC,,2.3,not modeled (CSI ribbon keep-out)
+B38,Floor light LED strip 12 V,1,Bought,,,,"white LED strip, short",,2.7,not modeled
+B39,Buzzer + RGB LED,1,Bought,,,,"buzzer, WS2812 or discrete LED",,2.8,not modeled
+B40,JST-GH 4-pin cables + headers,1,Bought,,,,pre-crimped JST-GH kit,,3.5,not modeled
+B41,"Fan power switch, logic-level MOSFET module",1,Bought,,,,"N-MOSFET module, 3.3 V gate",,5.2,not modeled
+B42,Fan current sense INA180 / ACS724,1,Bought,,,,INA180 or ACS724 module,,5.3,not modeled
+B43,NTC thermistor 10 k,2,Bought,,,,10 kOhm NTC,,6.7,not modeled
+B44,Main switch DC >= 20 A,1,Bought,,,,rocker or key switch,,6.12,not modeled (power-switch keep-out)
+B45,Mini blade fuses (assortment),1,Bought,,,,fuse assortment,,6.14,not modeled
+B46,XT60 connector pairs,5,Bought,,,,XT60,,6.13,not modeled
+B47,"Wire 16 + 22 AWG silicone, CAN twisted pair",1,Bought,,,,wire set,,6.15,not modeled
+B48,Bulk capacitors 470-1000 uF,1,Bought,,,,electrolytic kit,,6.16,not modeled
+B49,Pre-filter mesh (fine),1,Bought,,,,"fine mesh, cut to fit",,5.4,not modeled
+H01,M3 heat-set insert ruthex RX-M3x5.7,30,Hardware,,,,"ruthex RX-M3x5.7, 100-pc pack (3DJake): hole 4.0, L 5.7",,7.2,"not modeled; kept only where opened often: shell lugs/posts 16, deck pillars 10, shoulder-screw seats 4"
+H02,"PT screw M3 x 10, pan head",31,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,"not modeled; pilot 2.4: arm brackets 4, tray 4, bumper guides 4, switch mounts 4, ToF 4, shelf legs 3, vac carrier 2, fan shroud 4, camera feet (left) 2"
+H03,"PT screw M3 x 8, pan head",12,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,"not modeled; seam 3, deck lap 1, bumper splice 2, camera feet (right) 2, nozzle bridge 4 (head <= 6.0 x 2.0 in the counterbores: verify)"
+H04,"M3 screw into an insert, shell (lengths per joint TBD)",16,Hardware,,,,M3 socket / pan head,,7.2,not modeled; shell lugs and posts
+H05,M3 low-head screw DIN 7984 into an insert,10,Hardware,,,,DIN 7984 M3,,7.2,not modeled; deck pillars (counterbores)
+H06,M3 low-head screw DIN 7984 into the gearbox face,8,Hardware,steel,0.6,4.8,DIN 7984 M3,DIN 7984 (head 5.5 x 2.0),7.2,4 per arm; heads modeled (right via DriveUnit_R)
+H07,"Shoulder screw D4, M3 thread (PLACEHOLDER)",4,Hardware,,,,ISO 7379 D4 / M3,,4.5,"not modeled; swing-arm pivots 2, bumper guide pins 2"
+H08,M2.5 x 8 screw (ISO 7380 / ISO 4762),4,Hardware,,,,M2.5 x 8,,7.2,not modeled; RPLIDAR C1 base: max 4 mm thread
+H09,"PT screw M2 x 5, pan head",6,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,not modeled; pilot 1.6: D36V50F5 x2 (3 each)
+H10,"PT screw M2 x 6, pan head",8,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,"not modeled; D36V28F5 2, caster 2, camera board 4"
+H11,"PT screw M2 x 10, pan head",4,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,not modeled; bumper switches (6 mm body)
+H12,"Compression spring, swing arm D10 x 11.5 (PLACEHOLDER)",2,Hardware,steel compression spring,1.0,2.0,"spring, rate not chosen","none published (generic part, product not chosen)",4.5,
+H13,"Compression spring, bumper return D5 (PLACEHOLDER)",2,Hardware,spring steel,0.3,0.6,"spring, rate not chosen",none (placeholder: spring not chosen),4.5,
+H14,Cable tie <= 3.6 mm wide (optional),12,Hardware,,,,cable tie,,7.2,not modeled; backup only: the hole-less boards snap into their cradles
+H15,Hook-and-loop strap 20 mm,1,Hardware,,,,hook-and-loop strap,,7.2,not modeled; battery tray
+H16,"PT screw M3 x 16, pan head",2,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,not modeled; lidar-mount legs
+H17,"PT screw M2.5 x 6, pan head",4,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment (M2.6 if the kit has no M2.5: set st_m25_d)",,7.2,not modeled; pilot 2.0: Jetson Nano posts
+H18,"PT screw M2.5 x 8, pan head",4,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment (M2.6 if the kit has no M2.5)",,7.2,not modeled; Raspberry Pi 4B posts
+H19,PT screws for the drill-to-suit pads (length to suit),10,Hardware,,,,"PT self-tapping screw for plastics (EJOT PT / WN 1411 type), pan head, from the PT M2/M2.5/M3 assortment",,7.2,"not modeled; M3 x 8: fuse block 2, fan driver 4, relay socket 2; M2 x 2: IMU (devices not chosen)"
+,Total printed (modeled),,Printed,,,675.2,,,,
+,Total bought (modeled),,Bought,,,1795.3,,,,
+,Total hardware (modeled),,Hardware,,,7.4,,,,
+,TOTAL modeled,,,,,2477.8,,,,
+,physics_report total,,,,,2477.9,,,,

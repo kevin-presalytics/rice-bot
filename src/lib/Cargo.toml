@@ -1,0 +1,8 @@
+# Shared crates used by more than one module (ros, firmware). Everything here
+# must stay `no_std` + dependency-light (ricebot-can: only bitvec + embedded-can, what dbc-codegen needs) so it builds for x86_64, aarch64 (Pi)
+# and riscv32imac (ESP32-C6). Modules depend on these by path:
+#   ricebot-can = { path = "../../lib/ricebot-can" }
+# In Docker builds the folder arrives through the `lib` build context.
+[workspace]
+resolver = "3"
+members = ["ricebot-can", "ricebot-params", "ricebot-sim-wire"]

@@ -1,0 +1,28 @@
+# sim_drive:=gz_diff_drive — Gazebo stands in for the CAN chain: the gz IMU
+# goes straight to /imu, gz DiffDrive takes /cmd_vel and publishes /odom + /tf.
+- ros_topic_name: /imu
+  gz_topic_name: /imu
+  ros_type_name: sensor_msgs/msg/Imu
+  gz_type_name: gz.msgs.IMU
+  direction: GZ_TO_ROS
+
+
+# Drive stand-in (gz DiffDrive). Removed when the simulated drive node takes over.
+# /cmd_vel → cmd_vel_watchdog → /sim/diff_drive/cmd_vel → gz DiffDrive.
+- ros_topic_name: /sim/diff_drive/cmd_vel
+  gz_topic_name: /model/ricebot/cmd_vel
+  ros_type_name: geometry_msgs/msg/Twist
+  gz_type_name: gz.msgs.Twist
+  direction: ROS_TO_GZ
+
+- ros_topic_name: /odom
+  gz_topic_name: /odom
+  ros_type_name: nav_msgs/msg/Odometry
+  gz_type_name: gz.msgs.Odometry
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /tf
+  gz_topic_name: /tf
+  ros_type_name: tf2_msgs/msg/TFMessage
+  gz_type_name: gz.msgs.Pose_V
+  direction: GZ_TO_ROS

@@ -1,0 +1,13 @@
+[package]
+name = "mission-manager"
+version = "0.1.0"
+description = "N10 mission_manager: arm, undock, clean the hotspots (Nav2 + vacuum on/off), return, dock, save the map."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ricebot-params.workspace = true
+r2r = "0.9.7"
+futures = "0.3"
+anyhow = "1"

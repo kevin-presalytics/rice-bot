@@ -1,0 +1,117 @@
+# Rice-Bot physical parameters: SINGLE-LEVEL DESIGN VARIANT (cad/alt-single-level,
+# rice-bot-single-level.FCStd, R 218, whole body under the 101.6 mm toe-kick).
+# Selected with `variant:=single_level`; robot.yaml is the master (two-level) design.
+# Values come from that file's Params sheet and checks-report.md (2026-12-02);
+# anything not listed there is carried over from robot.yaml with its original note.
+#
+# Source unless noted: cad/layout-notes.md (CAD stage 1, 2026-11-30) and
+# cad/design-brief.md. Values marked ASSUMED / PLACEHOLDER are not decisions;
+# replace them from the CAD model as it matures (CAD is the source of truth
+# for geometry, mass and inertia).
+#
+# Values that the firmware / can_bridge / plant also use are mirrored in the
+# ricebot-params crate (src/lib/ricebot-params) and listed with their A-… IDs in
+# docs/hardware-assumptions.md. `cargo test` in src/lib fails if they disagree.
+#
+# Frame: base_footprint = floor under the drive-axle midpoint, +X forward,
+# +Y left, +Z up (same as the CAD origin). base_link = axle midpoint.
+
+outline:                    # D-shape body (ADR 0004)
+  turn_radius: 0.218        # Params turn_radius 218 (436 mm wide)
+  front_offset: 0.050       # axle to front face (outer face of the bumper)
+  bumper_depth: 0.008       # ASSUMED (layout-notes open issue 10)
+  bumper_top_z: 0.0775      # Params bumper_top = top_plate_top - 1
+  base_z: 0.02095           # base plate underside (set by caster mount height)
+  front_zone_x: -0.218      # single level: the whole body is one zone
+  front_top_z: 0.0785       # Params top_plate_top (highest part except the lidar)
+  rear_top_z: 0.0785        # = front_top_z: no raised rear block
+
+wheels:
+  radius: 0.034             # ASSUMED: wheel_dia 68, product not chosen
+  width: 0.026              # ASSUMED
+  y: 0.1317                 # wheel centre |Y|; drive units carried over from the master
+  mass: 0.0468              # wheel 40 g + Pololu #1083 hub 6.8 g (checks-report.md)
+  mu: 1.0                   # ASSUMED rubber on wood/tile
+
+caster:                     # Pololu #955, 3/4" metal ball
+  x: -0.185                 # Params caster_x
+  radius: 0.009525
+
+mass:
+  # checks-report.md: total 2776 g (bought + printed parts), CoM (-66.7, -1.4, 47.3) mm.
+  # Wheels + hubs (2 x 46.8 g: wheel 40 + Pololu hub 6.8, at (0, ±131.7, 34)) and the
+  # lidar (110 g at its own link) are separate links, so the chassis gets the rest.
+  chassis: 2.5724
+  chassis_com: [-0.0719, -0.0015, 0.0466]   # total minus wheels and lidar
+  printed: 0.001            # printed parts are in the CAD total above (link kept for the URDF)
+  printed_com: [-0.045, 0.0, 0.055]
+
+lidar:                      # RPLIDAR C1 (datasheet v1.0)
+  x: -0.002                 # Params lidar_x
+  z_base: 0.0537            # Params lidar_base_z = lidar_top_z 95.0 - lidar_height 41.3
+  scan_z: 0.0835            # Params lidar_scan_z (5 mm above the top plate)
+  radius: 0.0278            # 55.6 mm housing
+  height: 0.0413            # Params lidar_height
+  mass: 0.110
+  range_min: 0.05
+  range_max: 12.0
+  samples: 500              # 5 kHz sample rate / 10 Hz scan
+  rate: 10.0
+  noise_stddev: 0.015       # ASSUMED from ±30 mm accuracy spec
+
+camera:                     # IMX219-120 on the Jetson (CSI)
+  x: 0.034                  # Params cam_x (on the lidar cup's front wall)
+  z: 0.058                  # Params cam_z
+  pitch: 0.1745             # Params camera_tilt 10° down
+  hfov: 2.0944              # 120°
+  width: 1280               # sim stream size (sensor is 3280x2464)
+  height: 720
+  rate: 15.0
+  clip_near: 0.02
+  clip_far: 10.0
+
+bumper:                     # floating bumper halves, mirrors ricebot-params A-B02..A-B04 (PLACEHOLDER)
+  travel: 0.004             # rest → hard stop
+  spring: 300.0             # N/m per half
+  preload: 0.001            # spring rest point ahead of the stop (≈0.3 N preload)
+
+cliff_tof:                  # VL53L4CD ×2 (cliff sensors), mirrors ricebot-params A-C01, A-C07, A-C08
+  x: 0.032                  # Params tof_l_x/y (32, ±155.5)
+  y: 0.1555
+  z: 0.011                  # Params tof_l_z = base_z 20.95 - mount 6.9 - board 3 (sensor face)
+  rate: 50.0
+  range_min: 0.001
+  range_max: 1.3            # VL53L4CD max range
+
+imu:                        # ICM-42688-P, hanging under the top plate
+  x: -0.003                 # Params imu_x (y 41 mm off-centre is ignored, as in robot.yaml)
+  z: 0.0661                 # Params imu_z = hang_z 69.1 - 3
+  rate: 100.0
+  gyro_stddev: 3.5e-4       # 2.8 mdps/√Hz × √50 Hz (datasheet)
+  accel_stddev: 4.9e-3      # 70 µg/√Hz × √50 Hz (datasheet)
+
+drive:                      # sim-only gz DiffDrive limits (real limits live in the drive node)
+  max_linear_velocity: 0.5  # JGB37 178 RPM × π × 68 mm ≈ 0.63 m/s no-load
+  max_angular_velocity: 3.0
+  max_linear_acceleration: 1.0
+  max_angular_acceleration: 6.0
+
+motor:                      # JGB37-520, 12 V, 56:1, with Hall encoder (×2). Level-2 DC model (ADR 0006).
+  # Source: vendor table, 12 V / 56:1 row (hardware/datasheets/jgb37-520-12v178-table.png):
+  #   no load 178 RPM @ 120 mA; stall 10 kg·cm @ 2.3 A; "at load" 6.5 kg·cm / 105 RPM / 0.45 A.
+  # Derived from no-load + stall only; the at-load row is inconsistent with them
+  # (implies gearbox efficiency 3.45) and is ignored. UNVERIFIED: bench-check R
+  # (multimeter) and no-load speed/current at ~13 V when the motors arrive.
+  # All values at the gearbox OUTPUT shaft, so gear ratio + gear losses are folded in.
+  rated_voltage: 12.0
+  gear_ratio: 56            # vendor table
+  no_load_speed: 18.64      # rad/s (178 RPM), vendor table
+  no_load_current: 0.120    # A, vendor table
+  stall_torque: 0.981       # N·m (10 kg·cm), vendor table
+  stall_current: 2.3        # A, vendor table
+  resistance: 5.217         # Ω = V / I_stall (derived)
+  kt: 0.4498                # N·m/A = T_stall / (I_stall − I_noload) (derived)
+  ke: 0.6102                # V·s/rad = (V − I_noload·R) / ω_noload (derived)
+  # gearbox efficiency ≈ kt/ke = 0.74; friction torque ≈ kt·I_noload = 0.054 N·m (derived)
+  rotor_inertia: 2.0e-3     # kg·m² at output shaft. PLACEHOLDER (A-M10): ~6.4e-7 rotor × 56²; added to wheel izz in the sim. Measure by spin-down
+  encoder_ppr: 11           # pulses per MOTOR rev per channel. ASSUMED (A-E01): typical for JGB37-520 Hall encoders, not on the sheet; count on the bench

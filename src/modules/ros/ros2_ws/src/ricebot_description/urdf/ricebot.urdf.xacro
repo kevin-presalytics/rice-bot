@@ -1,0 +1,444 @@
+<?xml version="1.0"?>
+<!--
+  Rice-Bot robot model. All numbers come from config/robot.yaml (sourced from
+  the CAD layout); edit that file, not this one.
+
+  Frames (REP 105 + ADR 0004):
+    base_footprint  floor, under the drive-axle midpoint (CAD origin)
+    base_link       drive-axle midpoint = rotation centre (Nav2 footprint origin)
+    lidar_link, camera_link (+ camera_optical_link), imu_link, bumper_link,
+    left_wheel_link, right_wheel_link, caster_link
+
+  Args:
+    sim_drive  gz_diff_drive (default): Gazebo's DiffDrive, fed /cmd_vel via ricebot_sim's cmd_vel_watchdog.
+               plant: the full chain (ADR 0007): the plant applies motor torque
+               to the wheel joints (ApplyJointForce); raw sensors go to /sim/*
+               for the plant; a ground-truth pose publisher feeds the plant.
+               none: no drive plugin at all.
+    variant    master (default): config/robot.yaml, the two-level design.
+               single_level: config/robot_single_level.yaml, cad/alt-single-level
+               (whole body under the toe-kick).
+-->
+<robot name="ricebot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="sim_drive" default="gz_diff_drive"/>
+  <xacro:arg name="variant" default="master"/>
+  <!-- camera:=false drops the Gazebo camera sensor (the link stays). Nothing in
+       the sim uses the image yet, and rendering it is most of Gazebo's cost
+       when running faster than real time. -->
+  <xacro:arg name="camera" default="true"/>
+  <xacro:property name="variant" value="$(arg variant)"/>
+  <xacro:property name="cfg_name" value="${'robot' if variant == 'master' else 'robot_' + variant}"/>
+  <xacro:property name="mesh_prefix" value="${'' if variant == 'master' else variant + '_'}"/>
+
+  <xacro:property name="p" value="${xacro.load_yaml('$(find ricebot_description)/config/' + cfg_name + '.yaml')}"/>
+  <xacro:property name="o" value="${p['outline']}"/>
+  <xacro:property name="w" value="${p['wheels']}"/>
+  <xacro:property name="m" value="${p['mass']}"/>
+  <xacro:property name="lid" value="${p['lidar']}"/>
+  <xacro:property name="cam" value="${p['camera']}"/>
+  <xacro:property name="imu" value="${p['imu']}"/>
+  <xacro:property name="drv" value="${p['drive']}"/>
+  <xacro:property name="mesh_dir" value="file://$(find ricebot_description)/meshes"/>
+  <xacro:property name="axle_z" value="${w['radius']}"/>
+  <xacro:property name="mot" value="${p['motor']}"/>
+  <xacro:property name="tof" value="${p['cliff_tof']}"/>
+  <xacro:property name="bmp" value="${p['bumper']}"/>
+  <xacro:property name="plant" value="${'$(arg sim_drive)' == 'plant'}"/>
+
+  <!-- ===== materials ===== -->
+  <material name="shell"><color rgba="0.92 0.92 0.88 1"/></material>
+  <material name="shell_top"><color rgba="0.35 0.55 0.75 1"/></material>
+  <material name="bumper"><color rgba="0.15 0.15 0.15 1"/></material>
+  <material name="tyre"><color rgba="0.08 0.08 0.08 1"/></material>
+  <material name="sensor"><color rgba="0.2 0.2 0.22 1"/></material>
+  <material name="metal"><color rgba="0.7 0.7 0.72 1"/></material>
+
+  <!-- ===== inertia helpers ===== -->
+  <xacro:macro name="box_inertial" params="mass x y z sx sy sz">
+    <inertial>
+      <origin xyz="${x} ${y} ${z}"/>
+      <mass value="${mass}"/>
+      <inertia ixx="${mass*(sy*sy+sz*sz)/12}" iyy="${mass*(sx*sx+sz*sz)/12}" izz="${mass*(sx*sx+sy*sy)/12}"
+               ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- ===== base ===== -->
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${axle_z}"/>
+  </joint>
+
+  <!-- Chassis: the bought-part mass + CoM from CAD, inertia approximated as a
+       box the size of the populated body. Geometry is the D-shaped envelope
+       (scripts/generate_meshes.py); meshes are in base_footprint coordinates,
+       hence the -axle_z offset. -->
+  <link name="base_link">
+    <xacro:box_inertial mass="${m['chassis']}"
+        x="${m['chassis_com'][0]}" y="${m['chassis_com'][1]}" z="${m['chassis_com'][2] - axle_z}"
+        sx="0.30" sy="0.30" sz="0.10"/>
+    <visual>
+      <origin xyz="0 0 ${-axle_z}"/>
+      <geometry><mesh filename="${mesh_dir}/${mesh_prefix}body_lower.stl"/></geometry>
+      <material name="shell"/>
+    </visual>
+    <xacro:if value="${o['rear_top_z'] > o['front_top_z']}">
+    <visual>
+      <origin xyz="0 0 ${-axle_z}"/>
+      <geometry><mesh filename="${mesh_dir}/body_upper.stl"/></geometry>
+      <material name="shell_top"/>
+    </visual>
+    </xacro:if>
+    <collision>
+      <origin xyz="0 0 ${-axle_z}"/>
+      <geometry><mesh filename="${mesh_dir}/${mesh_prefix}body_lower.stl"/></geometry>
+    </collision>
+    <xacro:if value="${o['rear_top_z'] > o['front_top_z']}">
+    <collision>
+      <origin xyz="0 0 ${-axle_z}"/>
+      <geometry><mesh filename="${mesh_dir}/body_upper.stl"/></geometry>
+    </collision>
+    </xacro:if>
+  </link>
+
+  <!-- Printed parts / wiring: PLACEHOLDER mass so total weight and CoM are realistic. -->
+  <link name="printed_mass_link">
+    <xacro:box_inertial mass="${m['printed']}" x="0" y="0" z="0" sx="0.30" sy="0.30" sz="0.10"/>
+  </link>
+  <joint name="printed_mass_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="printed_mass_link"/>
+    <origin xyz="${m['printed_com'][0]} ${m['printed_com'][1]} ${m['printed_com'][2] - axle_z}"/>
+  </joint>
+
+  <!-- ===== bumper: floating front bumper with two switches (y = ±60 mm). Modelled as
+       two halves, one contact sensor each, so left/right hits are told apart. ===== -->
+  <xacro:property name="bumper_half_w" value="${math.sqrt(o['turn_radius']**2 - o['front_offset']**2) - 0.004}"/>
+  <xacro:property name="bumper_h" value="${o['bumper_top_z'] - o['base_z']}"/>
+  <xacro:macro name="bumper_half" params="side sign">
+    <link name="bumper_${side}_link">
+      <xacro:box_inertial mass="0.01" x="0" y="0" z="0" sx="${o['bumper_depth']}" sy="${bumper_half_w}" sz="0.04"/>
+      <visual>
+        <geometry><box size="${o['bumper_depth']} ${bumper_half_w - 0.001} ${bumper_h}"/></geometry>
+        <material name="bumper"/>
+      </visual>
+      <collision>
+        <geometry><box size="${o['bumper_depth']} ${bumper_half_w - 0.001} ${bumper_h}"/></geometry>
+      </collision>
+    </link>
+    <!-- Floating bumper: each half slides back up to `travel` against a
+         return spring and closes its microswitch at A-B03 (the plant reads
+         the joint position). A fixed joint plus a contact sensor didn't work:
+         gz-sim welds fixed-joint links into the parent and reports no contacts. -->
+    <joint name="bumper_${side}_joint" type="prismatic">
+      <parent link="base_link"/>
+      <child link="bumper_${side}_link"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="${-bmp['travel']}" upper="0" effort="100" velocity="1"/>
+      <dynamics damping="2.0" friction="0"/>
+      <origin xyz="${o['front_offset'] - o['bumper_depth']/2} ${sign*bumper_half_w/2} ${(o['bumper_top_z'] + o['base_z'])/2 - axle_z}"/>
+    </joint>
+  </xacro:macro>
+  <xacro:bumper_half side="left" sign="1"/>
+  <xacro:bumper_half side="right" sign="-1"/>
+
+  <!-- ===== drive wheels ===== -->
+  <xacro:macro name="wheel" params="side sign">
+    <link name="${side}_wheel_link">
+      <!-- izz (spin axis) includes the gear motor's reflected rotor inertia
+           (A-M10). Gazebo rejects inertias that break ixx + iyy >= izz, so half
+           of it is also added to ixx and iyy; those axes only add ~1e-3 kg m^2
+           to the robot's yaw inertia (~3 %), which is acceptable. -->
+      <inertial>
+        <mass value="${w['mass']}"/>
+        <inertia ixx="${w['mass']*(3*w['radius']**2 + w['width']**2)/12 + mot['rotor_inertia']/2}" ixy="0" ixz="0"
+                 iyy="${w['mass']*(3*w['radius']**2 + w['width']**2)/12 + mot['rotor_inertia']/2}" iyz="0"
+                 izz="${w['mass']*w['radius']**2/2 + mot['rotor_inertia']}"/>
+      </inertial>
+      <visual>
+        <geometry><cylinder radius="${w['radius']}" length="${w['width']}"/></geometry>
+        <material name="tyre"/>
+      </visual>
+      <collision>
+        <geometry><cylinder radius="${w['radius']}" length="${w['width']}"/></geometry>
+      </collision>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${sign*w['y']} 0" rpy="${-math.pi/2} 0 0"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+    <gazebo reference="${side}_wheel_link">
+      <mu1>${w['mu']}</mu1>
+      <mu2>${w['mu']}</mu2>
+      <kp>1e6</kp>
+      <kd>100</kd>
+    </gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" sign="1"/>
+  <xacro:wheel side="right" sign="-1"/>
+
+  <!-- ===== rear ball caster: frictionless sphere ===== -->
+  <xacro:property name="cr" value="${p['caster']['radius']}"/>
+  <link name="caster_link">
+    <xacro:box_inertial mass="0.03" x="0" y="0" z="0" sx="0.02" sy="0.02" sz="0.02"/>
+    <visual>
+      <geometry><sphere radius="${cr}"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${cr}"/></geometry>
+    </collision>
+  </link>
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_link"/>
+    <origin xyz="${p['caster']['x']} 0 ${cr - axle_z}"/>
+  </joint>
+  <gazebo reference="caster_link">
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+  </gazebo>
+
+  <!-- ===== lidar: RPLIDAR C1 ===== -->
+  <link name="lidar_link">
+    <xacro:box_inertial mass="${lid['mass']}" x="0" y="0" z="0" sx="0.056" sy="0.056" sz="0.041"/>
+    <visual>
+      <origin xyz="0 0 ${lid['z_base'] + lid['height']/2 - lid['scan_z']}"/>
+      <geometry><cylinder radius="${lid['radius']}" length="${lid['height']}"/></geometry>
+      <material name="sensor"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${lid['z_base'] + lid['height']/2 - lid['scan_z']}"/>
+      <geometry><cylinder radius="${lid['radius']}" length="${lid['height']}"/></geometry>
+    </collision>
+  </link>
+  <!-- lidar_link origin = centre of the scan plane -->
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="${lid['x']} 0 ${lid['scan_z'] - axle_z}"/>
+  </joint>
+
+  <!-- ===== camera: IMX219-120, tilted down ===== -->
+  <link name="camera_link">
+    <visual>
+      <origin rpy="0 ${math.pi/2} 0"/>
+      <geometry><cylinder radius="0.007" length="0.012"/></geometry>
+      <material name="sensor"/>
+    </visual>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="${cam['x']} 0 ${cam['z'] - axle_z}" rpy="0 ${cam['pitch']} 0"/>
+  </joint>
+  <!-- optical frame: z forward, x right, y down (REP 103) -->
+  <link name="camera_optical_link"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_link"/>
+    <origin rpy="${-math.pi/2} 0 ${-math.pi/2}"/>
+  </joint>
+
+  <!-- ===== IMU: ICM-42688-P on the sensor node ===== -->
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="${imu['x']} 0 ${imu['z'] - axle_z}"/>
+  </joint>
+
+  <!-- ===== cliff ToF: VL53L4CD ×2, looking straight down (x axis = beam) ===== -->
+  <xacro:macro name="cliff_tof" params="side sign">
+    <link name="cliff_${side}_link"/>
+    <joint name="cliff_${side}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="cliff_${side}_link"/>
+      <origin xyz="${tof['x']} ${sign*tof['y']} ${tof['z'] - axle_z}" rpy="0 ${math.pi/2} 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:cliff_tof side="left" sign="1"/>
+  <xacro:cliff_tof side="right" sign="-1"/>
+
+  <!-- ===================== Gazebo ===================== -->
+  <!-- Bumper return springs (rest point slightly ahead of the stop = preload). -->
+  <xacro:macro name="bumper_spring" params="side">
+    <gazebo reference="bumper_${side}_joint">
+      <springStiffness>${bmp['spring']}</springStiffness>
+      <springReference>${bmp['preload']}</springReference>
+    </gazebo>
+  </xacro:macro>
+  <xacro:bumper_spring side="left"/>
+  <xacro:bumper_spring side="right"/>
+
+  <!-- Cliff ToF: one downward ray each (Gazebo has no point-ToF sensor). -->
+  <xacro:macro name="tof_sensor" params="side short">
+    <gazebo reference="cliff_${side}_link">
+      <sensor name="cliff_${short}" type="gpu_lidar">
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <update_rate>${tof['rate']}</update_rate>
+        <topic>sim/cliff_${short}</topic>
+        <gz_frame_id>cliff_${side}_link</gz_frame_id>
+        <lidar>
+          <scan>
+            <horizontal><samples>1</samples><resolution>1</resolution><min_angle>0</min_angle><max_angle>0</max_angle></horizontal>
+            <vertical><samples>1</samples><min_angle>0</min_angle><max_angle>0</max_angle></vertical>
+          </scan>
+          <range><min>${tof['range_min']}</min><max>${tof['range_max']}</max><resolution>0.001</resolution></range>
+        </lidar>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+  <xacro:tof_sensor side="left" short="l"/>
+  <xacro:tof_sensor side="right" short="r"/>
+
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>${lid['rate']}</update_rate>
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${lid['samples']}</samples>
+            <resolution>1</resolution>
+            <min_angle>${-math.pi}</min_angle>
+            <max_angle>${math.pi - 2*math.pi/lid['samples']}</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>${lid['range_min']}</min>
+          <max>${lid['range_max']}</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0</mean>
+          <stddev>${lid['noise_stddev']}</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <xacro:if value="$(arg camera)">
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="camera">
+      <always_on>true</always_on>
+      <update_rate>${cam['rate']}</update_rate>
+      <topic>camera/image_raw</topic>
+      <gz_frame_id>camera_optical_link</gz_frame_id>
+      <camera>
+        <camera_info_topic>camera/camera_info</camera_info_topic>
+        <horizontal_fov>${cam['hfov']}</horizontal_fov>
+        <image>
+          <width>${cam['width']}</width>
+          <height>${cam['height']}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>${cam['clip_near']}</near>
+          <far>${cam['clip_far']}</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+  </xacro:if>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>${imu['rate']}</update_rate>
+      <topic>${'sim/imu' if plant else 'imu'}</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0</mean><stddev>${imu['gyro_stddev']}</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>${imu['gyro_stddev']}</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>${imu['gyro_stddev']}</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0</mean><stddev>${imu['accel_stddev']}</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>${imu['accel_stddev']}</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>${imu['accel_stddev']}</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <!-- Wheel joint states → /joint_states (for robot_state_publisher). -->
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>joint_states</topic>
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+      <joint_name>bumper_left_joint</joint_name>
+      <joint_name>bumper_right_joint</joint_name>
+    </plugin>
+  </gazebo>
+
+  <xacro:if value="${plant}">
+    <!-- Full chain (ADR 0007): the plant computes motor torque from the drive
+         node's PWM and applies it to the wheel joints. -->
+    <gazebo>
+      <plugin filename="gz-sim-apply-joint-force-system" name="gz::sim::systems::ApplyJointForce">
+        <joint_name>left_wheel_joint</joint_name>
+      </plugin>
+      <plugin filename="gz-sim-apply-joint-force-system" name="gz::sim::systems::ApplyJointForce">
+        <joint_name>right_wheel_joint</joint_name>
+      </plugin>
+      <!-- Ground truth for the plant only (dock contacts, rice pickup) and for
+           checking odometry. Not used by the robot software. -->
+      <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+        <odom_frame>world</odom_frame>
+        <robot_base_frame>ricebot_ground_truth</robot_base_frame>
+        <odom_topic>sim/ground_truth</odom_topic>
+        <tf_topic>sim/ground_truth_tf</tf_topic>
+        <dimensions>2</dimensions>
+        <odom_publish_frequency>200</odom_publish_frequency>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+
+  <xacro:if value="${'$(arg sim_drive)' == 'gz_diff_drive'}">
+    <!-- Stand-in for the real chain (/cmd_vel → can_bridge → DRIVE_CMD → drive node
+         → motors). Publishes ground-truth-free wheel odometry on /odom and the
+         odom → base_footprint TF. -->
+    <gazebo>
+      <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+        <left_joint>left_wheel_joint</left_joint>
+        <right_joint>right_wheel_joint</right_joint>
+        <wheel_separation>${2*w['y']}</wheel_separation>
+        <wheel_radius>${w['radius']}</wheel_radius>
+        <max_linear_velocity>${drv['max_linear_velocity']}</max_linear_velocity>
+        <min_linear_velocity>${-drv['max_linear_velocity']}</min_linear_velocity>
+        <max_angular_velocity>${drv['max_angular_velocity']}</max_angular_velocity>
+        <min_angular_velocity>${-drv['max_angular_velocity']}</min_angular_velocity>
+        <max_linear_acceleration>${drv['max_linear_acceleration']}</max_linear_acceleration>
+        <min_linear_acceleration>${-drv['max_linear_acceleration']}</min_linear_acceleration>
+        <max_angular_acceleration>${drv['max_angular_acceleration']}</max_angular_acceleration>
+        <min_angular_acceleration>${-drv['max_angular_acceleration']}</min_angular_acceleration>
+        <topic>/model/ricebot/cmd_vel</topic>
+        <odom_topic>odom</odom_topic>
+        <tf_topic>tf</tf_topic>
+        <frame_id>odom</frame_id>
+        <child_frame_id>base_footprint</child_frame_id>
+        <odom_publish_frequency>50</odom_publish_frequency>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+
+</robot>

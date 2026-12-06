@@ -1,0 +1,13 @@
+[package]
+name = "ricebot-tools"
+version = "0.1.0"
+description = "Rice-Bot bus tools: canmon (decode live CAN traffic), later bus-load calc and test senders."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ricebot-can.workspace = true
+socketcan = "3"
+embedded-can = "0.4"
+anyhow = "1"

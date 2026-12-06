@@ -1,0 +1,24 @@
+[package]
+name = "sensor-node"
+version = "0.2.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# lib = the firmware logic (no_std; host-tested; checked for riscv32imac).
+# bin = the simulation build (vcan0 + plant socket), needs the `sim` feature.
+[[bin]]
+name = "sensor-node"
+path = "src/main.rs"
+required-features = ["sim"]
+
+[features]
+default = ["sim"]
+sim = ["node-common/sim", "dep:anyhow"]
+
+[dependencies]
+ricebot-can.workspace = true
+ricebot-params.workspace = true
+ricebot-sim-wire.workspace = true
+node-common.workspace = true
+anyhow = { version = "1", optional = true }

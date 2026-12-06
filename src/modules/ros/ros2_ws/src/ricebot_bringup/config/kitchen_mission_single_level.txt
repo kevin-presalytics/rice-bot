@@ -1,0 +1,59 @@
+# mission_manager plan for the sim kitchen, SINGLE-LEVEL design (variant:=single_level).
+#
+# Same format and frames as kitchen_mission.txt (see that file for the step
+# syntax). Geometry this plan relies on:
+#   - body: D, turn radius 0.218 (436 mm wide), front face 0.050 ahead of the
+#     axle, nozzle line 0.020 ahead. The whole body fits under the 101.6 mm
+#     toe-kick, so strips run north until the bumper meets the kick plate
+#     (y 1.2516): axle ~1.20, nozzle line ~1.22.
+#   - bowls: r 0.09 at (0.15, 0.99) and (0.40, 0.99), movable (ADR 0008).
+#   - turning on the spot needs the 0.218 circle clear of bowls and kick plates,
+#     so each push starts where the robot can turn, and Nav2 brings it there.
+#   - strips are 6 cm apart (capture width 70 mm, A-V12) and start at y 0.55
+#     (nozzle at 0.57, south of every grain).
+
+origin -1.825 -1.0 180
+
+# West of the bowls, before they move: centre x <= -0.163 keeps the body
+# 1 cm clear of bowl 0 (west edge 0.06).
+nav    -0.23 0.35  90
+plunge -0.23 0.55  90 0.75
+nav    -0.17 0.35  90
+plunge -0.17 0.55  90 0.75
+
+# Push the pair west from the east side: bowl 1 closes the 7 cm gap and drives
+# bowl 0. 0.21 m to contact + 0.82 m -> bowl 1 at -0.42, bowl 0 at -0.60
+# (over the two strips just cleaned).
+nav     0.75 0.60  90
+push    0.75 0.99 180 1.03
+
+# The freed band: bowl 1's east edge is now -0.33, so centre x >= -0.107.
+nav    -0.10 0.35  90
+plunge -0.10 0.55  90 0.75
+nav    -0.04 0.35  90
+plunge -0.04 0.55  90 0.75
+nav     0.02 0.35  90
+plunge  0.02 0.55  90 0.75
+nav     0.08 0.35  90
+plunge  0.08 0.55  90 0.75
+nav     0.14 0.35  90
+plunge  0.14 0.55  90 0.75
+nav     0.20 0.35  90
+plunge  0.20 0.55  90 0.75
+nav     0.26 0.35  90
+plunge  0.26 0.55  90 0.75
+nav     0.32 0.35  90
+plunge  0.32 0.55  90 0.75
+nav     0.38 0.35  90
+plunge  0.38 0.55  90 0.75
+nav     0.44 0.35  90
+plunge  0.44 0.55  90 0.75
+nav     0.50 0.35  90
+plunge  0.50 0.55  90 0.75
+
+# Put them back from the west: 0.21 m to contact + 0.75 m -> bowl 0 at 0.15,
+# bowl 1 touching it at 0.33 (a push can't reopen the 7 cm gap).
+nav    -0.95 0.60  90
+push   -0.95 0.99   0 0.96
+
+dock

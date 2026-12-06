@@ -1,0 +1,15 @@
+[package]
+name = "ricebot-sim-wire"
+version = "0.1.0"
+description = "Node IO snapshots (what each ESP32 node reads from / writes to its hardware) and the plant <-> node-sim socket protocol (ADR 0006/0007). no_std; serde only with the `serde` feature (sim builds)."
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+default = []
+# Sim builds only: (de)serialization for the Unix-socket link (postcard).
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive"], optional = true }

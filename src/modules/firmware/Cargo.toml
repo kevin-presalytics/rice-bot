@@ -1,0 +1,20 @@
+# Firmware workspace for the four ESP32-C6 CAN nodes (rust.md §5).
+#
+# Each node crate = a no_std library (the firmware logic, built and tested on
+# the host and checked for riscv32imac-unknown-none-elf) + a `sim` binary that
+# runs that logic on vcan0 against the plant (ADR 0006/0007). The esp-hal
+# entry points come when the boards and pin maps exist (ADR 0007 §6).
+[workspace]
+resolver = "3"
+members = ["node-common", "drive-node", "sensor-node", "vacuum-node", "power-node"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+ricebot-can = { path = "../../lib/ricebot-can" }
+ricebot-params = { path = "../../lib/ricebot-params" }
+ricebot-sim-wire = { path = "../../lib/ricebot-sim-wire" }
+node-common = { path = "node-common" }

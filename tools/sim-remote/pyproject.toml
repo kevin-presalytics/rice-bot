@@ -1,0 +1,28 @@
+[project]
+name = "ricebot-sim-remote"
+version = "0.1.0"
+description = "MCP server that runs Rice-Bot simulations on a remote machine (Jetson Orin) and reads back rosbags and CAN logs"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.9,<2",
+    "uvicorn>=0.30",
+    "rosbags>=0.10",
+    "cantools>=39",
+    "pydantic>=2",
+]
+
+[project.scripts]
+ricebot-sim-remote = "ricebot_sim_remote.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ricebot_sim_remote"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

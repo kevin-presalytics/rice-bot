@@ -24,6 +24,10 @@
 #   --world FILE    world in ricebot_sim/worlds (default kitchen.sdf; kitchen_legacy.sdf = the
 #                   original rice layout the scripted plans were written for)
 #   --timeout S     wall-clock seconds to wait for the mission (default 1800)
+#   --record NAME   keep artifacts in run/artifacts/NAME/ on the host: bag/ (rosbag2, mcap),
+#                   can.log (candump -L vcan0), run.csv, sim.log, pi.log
+#   --bag-topics "T1 T2 …"  with --record: record only these topics (default: all except
+#                   image/pointcloud topics)
 #   --no-wait       start everything and return; check later with `status`
 #
 # Needs vcan0 on the host (scripts/vcan-up.sh, once per boot). Each start
@@ -64,7 +68,7 @@ case "${1:-}" in
 esac
 
 VARIANT=single_level RTF=1.0 LOCKSTEP=20 CAMERA=true PROFILE=debug GUI=0 MISSION=true
-MISSION_FILE="" SOC=0.8 TIMEOUT=1800 WAIT=1
+MISSION_FILE="" SOC=0.8 TIMEOUT=1800 WAIT=1 RECORD="" BAG_TOPICS=""
 AUTO=false PICKUP_P=1.0 RICE_SEED=7 WORLD=kitchen.sdf
 while (($#)); do
   case "$1" in
@@ -84,14 +88,18 @@ while (($#)); do
     --world) WORLD="$2"; shift ;;
     --timeout) TIMEOUT="$2"; shift ;;
     --no-wait) WAIT=0 ;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    --record) RECORD="$2"; shift ;;
+    --bag-topics) BAG_TOPICS="$2"; shift ;;
+    -h|--help) sed -n '2,/^set -/{/^#/p}' "$0"; exit 0 ;;
     *) echo "unknown option $1 (try --help)"; exit 2 ;;
   esac
   shift
 done
+[[ -z "$RECORD" || "$RECORD" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "--record: letters, digits, . _ - only"; exit 2; }
 [[ "$VARIANT" == master || "$VARIANT" == single_level ]] || { echo "--variant: master or single_level"; exit 2; }
 
 ip link show vcan0 >/dev/null 2>&1 || { echo "vcan0 missing: run scripts/vcan-up.sh first"; exit 2; }
+mkdir -p run/artifacts   # bind-mounted into the ros containers; must exist and be ours
 dc up -d sim pi drive-node sensor-node vacuum-node power-node >/dev/null || exit 2
 
 echo "== clean start (restarting the sim and pi containers)"
@@ -116,7 +124,25 @@ done
 ((ok)) || { echo "the four node sims never connected: check the *-node containers and /tmp/sim.log"; exit 1; }
 ((GUI)) && open_gui
 
-echo "== recorder + Pi stack (mission: $MISSION)"
+ARTDIR=/run/ricebot/artifacts/$RECORD   # inside the containers; host: run/artifacts/$RECORD
+finish_record() {
+  [[ -n "$RECORD" ]] || return 0
+  in_sim "pkill -INT -f '[r]os2 bag record'; sleep 3; pkill candump; \
+    cp /tmp/run.csv /tmp/sim.log $ARTDIR/ 2>/dev/null; true" >/dev/null 2>&1
+  in_pi "cp /tmp/pi.log $ARTDIR/ 2>/dev/null; true" >/dev/null 2>&1
+  RECORD=""
+}
+if [[ -n "$RECORD" ]]; then
+  trap finish_record EXIT
+  trap 'exit 143' TERM INT
+  if [[ -n "$BAG_TOPICS" ]]; then BAG_SEL="$BAG_TOPICS"
+  else BAG_SEL="-a --exclude-regex '.*(image|points|compressed|depth).*'"; fi
+  in_sim "mkdir -p $ARTDIR; (nohup ros2 bag record -s mcap -o $ARTDIR/bag --use-sim-time $BAG_SEL \
+    > $ARTDIR/bag.log 2>&1 &); (nohup candump -L vcan0 > $ARTDIR/can.log 2>&1 &)"
+  echo "== recording to run/artifacts/$RECORD"
+fi
+
+echo "== recorder + Pi stack (mission: $MISSION, autonomous: $AUTO)"
 in_sim "(nohup python3 ros2_ws/src/ricebot_sim/scripts/record_run.py /tmp/run.csv > /tmp/rec.log 2>&1 &)"
 if $AUTO; then
   # A first run: no map, no objects. (The detector stands in for the Jetson Nano: ADR 0009 §6.)

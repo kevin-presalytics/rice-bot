@@ -55,6 +55,7 @@ x-ros: &ros
     - cargo-registry:/home/dev/.cargo/registry
     - ros-target:/home/dev/target
     - ./run/sim-wires:/run/ricebot/sim-wires   # plant <-> node-sim sockets (ADR 0006)
+    - ./run/artifacts:/run/ricebot/artifacts   # per-run rosbag + CAN log (scripts/sim.sh --record)
   devices:
     - /dev/dri:/dev/dri      # Intel iGPU for Gazebo / RViz rendering
   group_add:
@@ -95,7 +96,11 @@ services:
     working_dir: /workspace/src/modules/models
     environment:
       # Where detections go: the Pi's vision_bridge (localhost in the sim).
-      DETECTION_DEST: ${DETECTION_DEST:-127.0.0.1:5600}
+      DETECTION_DEST: ${DETECTION_DEST:-127.0.0.1:5800}
+      # Where inference runs (ADR 0011): oracle here, or remote on a GPU machine.
+      RICEBOT_VISION_BACKEND: ${RICEBOT_VISION_BACKEND:-oracle}
+      RICEBOT_VISION_URL: ${RICEBOT_VISION_URL:-}
+      RICEBOT_VISION_TOKEN: ${RICEBOT_VISION_TOKEN:-}
     volumes:
       - ./src:/workspace/src
 

@@ -2,7 +2,8 @@
 
 | Tool | What it is |
 |---|---|
-| `freecad-mcp/` | Vendored copy of [neka-nat/freecad-mcp](https://github.com/neka-nat/freecad-mcp) v0.1.21 (commit `6de952a`), MIT. An MCP server that drives a running FreeCAD over XML-RPC. Registered in the project `.mcp.json` as `freecad`; used by the `cad-modeler` subagent (`.claude/agents/cad-modeler.md`). |
+| `freecad-mcp/` | Vendored copy of [neka-nat/freecad-mcp](https://github.com/neka-nat/freecad-mcp) v0.1.21 (commit `6de952a`), MIT. An MCP server that drives a running FreeCAD over XML-RPC. Registered as `freecad` in `.agents/mcp.json` (generated into `.mcp.json` and `opencode.jsonc`); used by the `cad-modeler` subagent (`.agents/agents/cad-modeler.md`). |
+| `sim-remote/` | MCP server (`ricebot-sim`) that runs on the Jetson Orin next to a repo checkout and runs simulations there: submit runs, poll them, read the rosbag and CAN log back as small summaries. Used by the `sim-runner` subagent. See [sim-remote/README.md](sim-remote/README.md). |
 
 ## FreeCAD MCP setup
 1. FreeCAD 1.1.3 AppImage: `~/Apps/FreeCAD_1.1.3-Linux-x86_64-py311.AppImage`.

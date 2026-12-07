@@ -1,0 +1,14 @@
+# systemd user unit for the inference server on the Orin. Setup: ../README.md
+[Unit]
+Description=Rice-Bot inference server
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/rice-bot/src/modules/models
+# The repo's .env (gitignored) holds RICEBOT_VISION_TOKEN=...  (chmod 600)
+EnvironmentFile=%h/rice-bot/.env
+ExecStart=/usr/bin/python3 -m ricebot_vision.server --host 0.0.0.0 --port 9200 --save %h/ricebot-frames
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

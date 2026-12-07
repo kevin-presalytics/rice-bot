@@ -4,7 +4,7 @@
       "command": "uv",
       "args": [
         "--directory",
-        "/home/kevin/projects/rice-bot/tools/freecad-mcp/",
+        "tools/freecad-mcp/",
         "run",
         "freecad-mcp"
       ]
@@ -12,6 +12,13 @@
     "ros": {
       "type": "http",
       "url": "http://127.0.0.1:9000/mcp"
+    },
+    "ricebot-sim": {
+      "type": "http",
+      "url": "${RICEBOT_SIM_URL:-http://127.0.0.1:9100/mcp}",
+      "headers": {
+        "Authorization": "Bearer ${RICEBOT_SIM_TOKEN:-}"
+      }
     }
   }
 }

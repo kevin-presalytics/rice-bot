@@ -40,7 +40,9 @@ x-ros: &ros
     context: ./src/modules/ros
     additional_contexts:
       lib: ./src/lib
-    args: *uid-args
+    args:
+      <<: *uid-args
+      ROS_BASE: ${ROS_BASE:-osrf/ros:jazzy-desktop-full}
   working_dir: /workspace/src/modules/ros
   environment:
     ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}

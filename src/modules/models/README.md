@@ -16,12 +16,12 @@ Needs only `python3`. With this branch checked out at `~/rice-bot` on the Orin:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-(umask 077; echo "RICEBOT_VISION_TOKEN=$(openssl rand -hex 16)" > ~/.config/ricebot-vision.env)
+(umask 077; echo "RICEBOT_VISION_TOKEN=$(openssl rand -hex 16)" >> ~/rice-bot/.env)   # gitignored
 cp ~/rice-bot/src/modules/models/deploy/ricebot-vision.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now ricebot-vision
 sudo loginctl enable-linger "$USER"      # keep it running when logged out
-cat ~/.config/ricebot-vision.env         # copy the token to the dev machine
+grep RICEBOT_VISION_TOKEN ~/rice-bot/.env   # copy this line into .env on the dev machine
 ```
 
 It listens on port 9200 and **keeps every frame it is sent** in `~/ricebot-frames/<date>/`: a `.jpg`
@@ -48,7 +48,7 @@ python3 ros2_ws/src/ricebot_sim/scripts/camera_feeder.py --objects ros2_ws/src/r
 RICEBOT_VISION_BACKEND=remote RICEBOT_VISION_URL=http://<orin>:9200 python3 -m ricebot_vision.edge
 ```
 
-Export `RICEBOT_VISION_TOKEN` before `docker compose up` so the container gets it. Run at `rtf` 1.
+`docker compose` reads `RICEBOT_VISION_TOKEN` from `.env` in the checkout (each worktree needs its own). Run at `rtf` 1.
 Stop `sim_detector.py` first, or the Pi gets every detection twice.
 
 ## Tests

@@ -49,6 +49,16 @@ def _world_path(context):
     return out
 
 
+def _world_name(context):
+    """The `<world name=...>` of the SDF (not the file name: kitchen_legacy.sdf is still world "kitchen")."""
+    world = LaunchConfiguration("world").perform(context)
+    if not os.path.isabs(world):
+        world = os.path.join(get_package_share_directory("ricebot_sim"), "worlds", world)
+    with open(world) as f:
+        m = re.search(r"<world\s+name=[\"']([^\"']+)[\"']", f.read())
+    return m.group(1) if m else os.path.splitext(os.path.basename(world))[0]
+
+
 def _gazebo(context):
     world = _world_path(context)
     gui = LaunchConfiguration("gui").perform(context).lower() == "true"
@@ -70,7 +80,7 @@ def _bridges(context):
     extra = {"plant": "bridge_plant.yaml", "gz_diff_drive": "bridge_diff_drive.yaml"}.get(mode)
     out = []
     if mode == "plant":
-        world = os.path.splitext(os.path.basename(LaunchConfiguration("world").perform(context)))[0]
+        world = _world_name(context)
         out.append(Node(package="ros_gz_bridge", executable="parameter_bridge", name="gz_control_bridge",
                         arguments=[f"/world/{world}/control@ros_gz_interfaces/srv/ControlWorld"],
                         output="screen"))
@@ -89,8 +99,10 @@ def _plant(context):
     exe = os.path.join(target, LaunchConfiguration("cargo_profile").perform(context), "ricebot-plant")
     return [ExecuteProcess(
         cmd=[exe, "--ros-args", "-p", "use_sim_time:=true", "-p", f"world_sdf:={world}",
-             "-p", "world_name:=" + os.path.splitext(os.path.basename(LaunchConfiguration("world").perform(context)))[0],
+             "-p", "world_name:=" + _world_name(context),
              "-p", "battery_soc:=" + LaunchConfiguration("battery_soc").perform(context),
+             "-p", "pickup_probability:=" + LaunchConfiguration("pickup_p").perform(context),
+             "-p", "rice_seed:=" + LaunchConfiguration("rice_seed").perform(context),
              "-p", "lockstep_horizon_ms:=" + LaunchConfiguration("lockstep_ms").perform(context)],
         output="screen", name="ricebot_plant")]
 
@@ -112,6 +124,9 @@ def generate_launch_description():
         DeclareLaunchArgument("y", default_value="0.3"),
         DeclareLaunchArgument("yaw", default_value="0.0"),
         DeclareLaunchArgument("battery_soc", default_value="0.8"),
+        # ADR 0010 §5: probability that a grain in the capture box is lifted, per pass.
+        DeclareLaunchArgument("pickup_p", default_value="1.0"),
+        DeclareLaunchArgument("rice_seed", default_value="7"),
         # Plant mode: Gazebo's target real-time factor (sim s per wall s).
         # 1 = wall clock; >1 faster (as fast as the host allows); 0 = no limit.
         DeclareLaunchArgument("rtf", default_value="1.0"),

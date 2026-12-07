@@ -26,7 +26,19 @@ use std::f64::consts::PI;
 use std::rc::Rc;
 use std::time::Duration;
 
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
+
 use anyhow::{Context, Result, bail};
+use mission_planner::cost::CostModel;
+use mission_planner::decide::{Decision, Input, decide};
+use mission_planner::geom::{P2, Pose};
+use mission_planner::mapgrid::{MapGrid, Seen};
+use mission_planner::moves::{Push, replan_restore};
+use mission_planner::objects::ObjectMap;
+use mission_planner::sched::Scheduler;
+use mission_planner::steps::Step as PStep;
+use mission_planner::world::Footprint;
 use futures::{StreamExt, executor::LocalPool, task::LocalSpawnExt};
 use r2r::nav2_msgs::action::{FollowPath, NavigateToPose};
 use r2r::{QosProfile, geometry_msgs::msg as geo, nav_msgs::msg::Odometry, ricebot_msgs::msg as rb};
@@ -79,6 +91,10 @@ enum Step {
     /// Push an object (a dog bowl) out of the way: Nav2 to the pose with the
     /// vacuum off, then drive straight `dist` m pushing, and back off.
     Push(Pose2, f64),
+    /// Look at a hotspot from here, vacuum off, stationary (ADR 0010 §4).
+    Inspect(Pose2),
+    /// Drive a straight line with the vacuum off, to see floor (ADR 0010 §6).
+    Sweep(Pose2, Pose2),
     Dock,
 }
 
@@ -124,6 +140,13 @@ fn load_plan(text: &str) -> Result<Vec<Step>> {
                 let h = (y2 - y1).atan2(x2 - x1);
                 Step::Lane(o.relative(&Pose2 { x: x1, y: y1, th: h }), o.relative(&Pose2 { x: x2, y: y2, th: h }))
             }
+            "inspect" => Step::Inspect(pose()?),
+            "sweep" => {
+                let o = origin.with_context(|| format!("line {}: `origin` must come first", n + 1))?;
+                let (x1, y1, x2, y2) = (num(1)?, num(2)?, num(3)?, num(4)?);
+                let h = (y2 - y1).atan2(x2 - x1);
+                Step::Sweep(o.relative(&Pose2 { x: x1, y: y1, th: h }), o.relative(&Pose2 { x: x2, y: y2, th: h }))
+            }
             "dock" => Step::Dock,
             other => bail!("line {}: unknown step `{other}`", n + 1),
         });
@@ -143,6 +166,8 @@ struct Inputs {
     vacuum: Option<rb::VacuumStatus>,
     drive: Option<rb::DriveStatus>,
     bumpers: Option<rb::Bumpers>,
+    map: Option<MapGrid>,
+    objects: Option<ObjectMap>,
 }
 
 impl Inputs {
@@ -184,6 +209,8 @@ enum Then {
     Plunge(f64),
     Push(f64),
     Follow(Pose2, Pose2),
+    Inspect,
+    Sweep(Pose2, Pose2),
 }
 
 /// One Nav2 goal at a time. Results are tagged with a generation number so a
@@ -344,9 +371,87 @@ enum State {
     Return { attempt: u32 },
     DockApproach { attempt: u32, since: f64, bumped_at: Option<f64> },
     BackOff { start: Pose2, dist: f64, then: Box<State> },
+    /// Autonomous mode (ADR 0010): choose the next hotspot, exploration or sweep.
+    Decide,
+    /// The planner is working on a decision in its own thread.
+    Planning(Slot),
+    Inspecting { until: f64 },
     Docked { since: f64, saved: bool },
     Done,
     Fault(String),
+}
+
+/// The planner's answer, handed from its thread to the state machine.
+#[derive(Clone, Default)]
+struct Slot(Arc<Mutex<Option<Decision>>>);
+
+impl std::fmt::Debug for Slot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Slot")
+    }
+}
+
+impl PartialEq for Slot {
+    fn eq(&self, o: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+fn pose_of(p: &Pose2) -> Pose {
+    Pose::new(p.x, p.y, p.th.to_degrees())
+}
+
+fn pose2(p: &Pose) -> Pose2 {
+    Pose2 { x: p.x, y: p.y, th: p.yaw_deg.to_radians() }
+}
+
+fn convert(s: &PStep) -> Step {
+    match s {
+        PStep::Nav(p) => Step::Nav(pose2(p)),
+        PStep::Plunge(p, d) => Step::Plunge(pose2(p), *d),
+        PStep::Push(p, d) => Step::Push(pose2(p), *d),
+        PStep::Inspect(p) => Step::Inspect(pose2(p)),
+        PStep::Dock => Step::Dock,
+    }
+}
+
+/// One hotspot being worked: what the planner predicted, for comparing with what happened.
+struct Run {
+    key: (i32, i32),
+    id: u32,
+    rect: mission_planner::geom::Rect,
+    start_t: f64,
+    start_soc: f64,
+    pred_pct: f64,
+    covered_m2: f64,
+}
+
+/// Autonomous-mode bookkeeping (ADR 0010).
+struct Auto {
+    on: bool,
+    seen: Seen,
+    sched: Scheduler,
+    fp: Footprint,
+    attempts: HashMap<(i32, i32), u32>,
+    blacklist: HashSet<(i32, i32)>,
+    active: Option<Run>,
+    /// (index in the plan of the restore push, the push as planned)
+    restore: Option<(usize, Push)>,
+    failed_frontiers: Vec<P2>,
+    last_explore: Option<P2>,
+    sweep_tries: HashMap<(i32, i32), u32>,
+    done: u32,
+    incomplete: u32,
+    area_m2: f64,
+    pred_pct: f64,
+    actual_pct: f64,
+}
+
+const MAX_ATTEMPTS: u32 = 3;
+const INSPECT_S: f64 = 4.0;
+
+fn world_of(map: &MapGrid, objects: &ObjectMap, pre_dock: Pose) -> mission_planner::world::World {
+    map.to_world(objects.obstacles(), pre_dock)
 }
 
 const MODE_PATROL: u8 = 2;
@@ -375,12 +480,21 @@ fn main() -> Result<()> {
         node.get_time_source().enable_sim_time(&mut node)?;
     }
     let log = "mission_manager";
-    let mission_file: String = node.get_parameter("mission_file").context("parameter mission_file")?;
+    let autonomous: bool = node.get_parameter("autonomous").unwrap_or(false);
+    let mission_file: String = node.get_parameter("mission_file").unwrap_or_default();
     let map_dir: String = node.get_parameter("map_dir").unwrap_or_else(|_| "/tmp/ricebot_maps".into());
     let power_down: bool = node.get_parameter("power_down").unwrap_or(false);
     let low_battery: f64 = node.get_parameter("low_battery").unwrap_or(0.20);
-    let plan = load_plan(&std::fs::read_to_string(&mission_file).with_context(|| format!("reading {mission_file}"))?)?;
-    r2r::log_info!(log, "{} steps from {mission_file}", plan.len());
+    let mut plan = if autonomous {
+        vec![]
+    } else {
+        load_plan(&std::fs::read_to_string(&mission_file).with_context(|| format!("reading {mission_file}"))?)?
+    };
+    if autonomous {
+        r2r::log_info!(log, "autonomous: the plan is made from the map and the object layer (ADR 0010)");
+    } else {
+        r2r::log_info!(log, "{} steps from {mission_file}", plan.len());
+    }
 
     // ------------------------------------------------------------ ROS I/O
     let inp = Rc::new(RefCell::new(Inputs::default()));
@@ -414,6 +528,30 @@ fn main() -> Result<()> {
     sub!(rb::VacuumStatus, "/vacuum/status", |i, m| i.vacuum = Some(m));
     sub!(rb::DriveStatus, "/drive/status", |i, m| i.drive = Some(m));
     sub!(rb::Bumpers, "/bumpers", |i, m| i.bumpers = Some(m));
+
+    {
+        let inp_map = inp.clone();
+        let s = node.subscribe::<r2r::nav_msgs::msg::OccupancyGrid>("/map", QosProfile::default().reliable().transient_local().keep_last(1))?;
+        sp.spawn_local(s.for_each(move |m| {
+            inp_map.borrow_mut().map = Some(MapGrid {
+                res: m.info.resolution as f64,
+                ox: m.info.origin.position.x,
+                oy: m.info.origin.position.y,
+                w: m.info.width as usize,
+                h: m.info.height as usize,
+                data: m.data,
+            });
+            futures::future::ready(())
+        }))?;
+        let inp_obj = inp.clone();
+        let s = node.subscribe::<std_msg::String>("/semantic_map/objects", QosProfile::default().reliable().transient_local().keep_last(1))?;
+        sp.spawn_local(s.for_each(move |m| {
+            if let Ok(o) = serde_json::from_str::<ObjectMap>(&m.data) {
+                inp_obj.borrow_mut().objects = Some(o);
+            }
+            futures::future::ready(())
+        }))?;
+    }
 
     let p_sys = node.create_publisher::<rb::SystemState>("/system/state", qos.clone())?;
     let p_vac = node.create_publisher::<rb::VacuumCmd>("/vacuum/cmd", qos.clone())?;
@@ -467,6 +605,25 @@ fn main() -> Result<()> {
     let mut stats_bumps = 0u32;
     let dock_pose = Pose2::default(); // map origin = the dock (slam.md)
     let pre_dock = dock_pose.compose(&Pose2 { x: -PRE_DOCK_DIST, y: 0.0, th: 0.0 });
+    let mut auto = Auto {
+        on: autonomous,
+        seen: Seen::new(&mission_planner::geom::Rect::new(-6.0, -6.0, 6.0, 6.0)),
+        sched: Scheduler::new(CostModel::single_level()),
+        fp: Footprint::single_level(),
+        attempts: HashMap::new(),
+        blacklist: HashSet::new(),
+        active: None,
+        restore: None,
+        failed_frontiers: vec![],
+        last_explore: None,
+        sweep_tries: HashMap::new(),
+        done: 0,
+        incomplete: 0,
+        area_m2: 0.0,
+        pred_pct: 0.0,
+        actual_pct: 0.0,
+    };
+    let mut next_seen = 0.0;
 
     loop {
         node.spin_once(Duration::from_millis(5));
@@ -480,6 +637,12 @@ fn main() -> Result<()> {
         let i = inp.borrow();
         let pose = i.pose();
         let mut cmd: Option<(f64, f64)> = None; // direct /cmd_vel this tick
+        if auto.on && t >= next_seen && !matches!(state, State::WaitReady | State::Arm { .. } | State::Docked { .. } | State::Done | State::Fault(_)) {
+            next_seen = t + 0.2;
+            if let Some(p) = pose {
+                auto.seen.mark(pose_of(&p));
+            }
+        }
 
         // ---------------------------------------------------- global rules
         let estop_active = i.estop.as_ref().is_some_and(|e| e.active || e.latched);
@@ -532,11 +695,25 @@ fn main() -> Result<()> {
             State::NextStep => {
                 toe_kick = false;
                 let step = plan.get(step_idx).cloned();
-                step_idx += 1;
+                if step.is_some() {
+                    step_idx += 1;
+                }
                 match step {
+                    None if auto.on => {
+                        vacuum_on = false;
+                        Some(State::Decide)
+                    }
                     None | Some(Step::Dock) => {
                         vacuum_on = false;
                         Some(State::Return { attempt: 0 })
+                    }
+                    Some(Step::Inspect(g)) => {
+                        vacuum_on = false;
+                        Some(State::Navigating { goal: Goal::Pose(g), vacuum: false, then: Then::Inspect })
+                    }
+                    Some(Step::Sweep(a, b)) => {
+                        vacuum_on = false;
+                        Some(State::Navigating { goal: Goal::Pose(a), vacuum: false, then: Then::Sweep(a, b) })
                     }
                     Some(Step::Nav(g)) => {
                         vacuum_on = false;
@@ -548,6 +725,21 @@ fn main() -> Result<()> {
                     }
                     Some(Step::Push(g, d)) => {
                         vacuum_on = false;
+                        let (mut g, mut d) = (g, d);
+                        // The put-back push is re-planned from where the bowls actually are.
+                        if let (Some((idx, planned)), Some(map)) = (&auto.restore, &i.map) {
+                            if *idx == step_idx - 1 {
+                                let world = world_of(map, i.objects.as_ref().unwrap_or(&ObjectMap::default()), pose_of(&pre_dock));
+                                match replan_restore(&world, &auto.fp, planned) {
+                                    Some(p) => {
+                                        r2r::log_info!(log, "restore re-planned from the camera: push ({:.2}, {:.2}) {:.2} m (was {:.2} m)", p.pose.x, p.pose.y, p.dist, d);
+                                        g = pose2(&p.pose);
+                                        d = p.dist;
+                                    }
+                                    None => r2r::log_warn!(log, "restore: could not match the bowls to the camera's objects; using the planned push"),
+                                }
+                            }
+                        }
                         Some(State::Navigating { goal: Goal::Pose(g), vacuum: false, then: Then::Push(d) })
                     }
                     Some(Step::Lane(a, b)) => {
@@ -606,6 +798,10 @@ fn main() -> Result<()> {
                                 dist: *d,
                                 until: t + d / PUSH_SPEED + 10.0,
                             }),
+                            (NavResult::Succeeded, Then::Inspect) => Some(State::Inspecting { until: t + INSPECT_S }),
+                            (NavResult::Succeeded, Then::Sweep(a, b)) => {
+                                Some(State::Navigating { goal: Goal::Line(*a, *b), vacuum: false, then: Then::Next })
+                            }
                             (NavResult::Succeeded, Then::Follow(a, b)) => Some(spin_up(
                                 vacuum_on,
                                 t,
@@ -657,6 +853,131 @@ fn main() -> Result<()> {
                     let r = line.relative(&p);
                     cmd = Some((PUSH_SPEED, (-4.0 * r.y - 2.0 * r.th).clamp(-0.5, 0.5)));
                     None
+                }
+            }
+            State::Inspecting { until } => {
+                vacuum_on = false;
+                (t > *until).then_some(State::NextStep)
+            }
+            State::Decide => {
+                vacuum_on = false;
+                let soc_pct = soc.map(|s| s * 100.0);
+                // Close the books on the hotspot that just finished.
+                if let Some(run) = auto.active.take() {
+                    let used = (run.start_soc - soc_pct.unwrap_or(run.start_soc)).max(0.0);
+                    let left = i.objects.as_ref().map(|o| o.objectives().iter().filter(|b| run.rect.expand(0.1).contains(P2::new(b.at.x, b.at.y))).count()).unwrap_or(0);
+                    auto.done += 1;
+                    auto.area_m2 += run.covered_m2;
+                    auto.pred_pct += run.pred_pct;
+                    auto.actual_pct += used;
+                    r2r::log_info!(
+                        log,
+                        "HOTSPOT done id={} area={:.3} m2 predicted={:.2} % actual={:.2} % time={:.0} s rice_left={}",
+                        run.id, run.covered_m2, run.pred_pct, used, t - run.start_t, left
+                    );
+                    if left == 0 {
+                        auto.attempts.remove(&run.key);
+                    }
+                }
+                if let Some(g) = auto.last_explore.take() {
+                    if pose.is_none_or(|p| p.dist(&Pose2 { x: g.x, y: g.y, th: 0.0 }) > 0.5) {
+                        auto.failed_frontiers.push(g);
+                    }
+                }
+                match (&i.map, pose, soc_pct) {
+                    (Some(map), Some(p), Some(soc_pct)) => {
+                        let slot = Slot::default();
+                        let out = slot.0.clone();
+                        let (map, objects) = (map.clone(), i.objects.clone().unwrap_or_default());
+                        let (seen, blacklist, sched, fp, avoid) = (
+                            Seen { grid: auto.seen.grid.clone(), seen: auto.seen.seen.clone() },
+                            auto.blacklist.clone(),
+                            auto.sched.clone(),
+                            auto.fp.clone(),
+                            auto.failed_frontiers.clone(),
+                        );
+                        let (here, pd) = (pose_of(&p), pose_of(&pre_dock));
+                        std::thread::spawn(move || {
+                            let d = decide(&Input { map: &map, objects: &objects, pose: here, soc_pct, seen: &seen, blacklist: &blacklist, sched: &sched, fp: &fp, pre_dock: pd, avoid: &avoid });
+                            *out.lock().unwrap() = Some(d);
+                        });
+                        Some(State::Planning(slot))
+                    }
+                    _ => None, // waiting for the first map
+                }
+            }
+            State::Planning(slot) => {
+                let d = slot.0.lock().unwrap().take();
+                match d {
+                None => None,
+                Some(d) => match d {
+                    Decision::Hotspot(c) => {
+                        let n = auto.attempts.entry(c.key).or_insert(0);
+                        *n += 1;
+                        if *n > MAX_ATTEMPTS {
+                            r2r::log_warn!(log, "HOTSPOT incomplete id={}: rice is still there after {MAX_ATTEMPTS} tries; leaving it", c.hotspot.id);
+                            auto.blacklist.insert(c.key);
+                            auto.incomplete += 1;
+                            Some(State::Decide)
+                        } else {
+                            let rank: Vec<String> = c.ranking.iter().map(|(id, v, cost, ratio)| format!("#{id}: {v:.3} m2 / {cost:.2} % = {ratio:.3}")).collect();
+                            r2r::log_info!(
+                                log,
+                                "HOTSPOT start id={} attempt={} rect=({:.2},{:.2})-({:.2},{:.2}) area={:.3} m2 predicted={:.2} % (+{:.2} % home) ratio={:.3} m2/% steps={} pushes={} | ranking: {}",
+                                c.hotspot.id, *n, c.hotspot.rect.x0, c.hotspot.rect.y0, c.hotspot.rect.x1, c.hotspot.rect.y1,
+                                c.plan.covered_m2, c.scored.cost_pct, c.scored.return_pct, c.scored.ratio, c.plan.steps.len(), c.plan.pushes.len(), rank.join("; ")
+                            );
+                            let base = plan.len();
+                            auto.restore = None;
+                            for (k, st) in c.plan.steps.iter().enumerate() {
+                                plan.push(convert(st));
+                                if c.plan.restore.is_some() && matches!(st, PStep::Push(..)) && c.plan.steps[k + 1..].iter().all(|s| !matches!(s, PStep::Push(..))) {
+                                    auto.restore = c.plan.restore.clone().map(|r| (base + k, r));
+                                }
+                            }
+                            auto.active = Some(Run {
+                                key: c.key,
+                                id: c.hotspot.id,
+                                rect: c.hotspot.rect,
+                                start_t: t,
+                                start_soc: soc.unwrap_or(0.0) * 100.0,
+                                pred_pct: c.scored.cost_pct,
+                                covered_m2: c.plan.covered_m2,
+                            });
+                            Some(State::NextStep)
+                        }
+                    }
+                    Decision::Explore(g) => {
+                        r2r::log_info!(log, "EXPLORE to ({:.2}, {:.2}) [map]", g.x, g.y);
+                        auto.last_explore = Some(g.p());
+                        plan.push(Step::Nav(pose2(&g)));
+                        Some(State::NextStep)
+                    }
+                    Decision::Sweep(a, b) => {
+                        let key = ((a.x / 0.25).round() as i32, (a.y / 0.25).round() as i32);
+                        let tries = auto.sweep_tries.entry(key).or_insert(0);
+                        *tries += 1;
+                        if *tries > 2 {
+                            // Could not drive it twice: stop asking for this lane.
+                            let n = (a.p().dist(&b.p()) / 0.05) as usize + 1;
+                            for k in 0..=n {
+                                let f = k as f64 / n as f64;
+                                auto.seen.mark(Pose::new(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.yaw_deg));
+                            }
+                            r2r::log_warn!(log, "SWEEP ({:.2}, {:.2}) → ({:.2}, {:.2}) failed twice: treating it as seen", a.x, a.y, b.x, b.y);
+                            Some(State::Decide)
+                        } else {
+                            r2r::log_info!(log, "SWEEP ({:.2}, {:.2}) → ({:.2}, {:.2}) [map]", a.x, a.y, b.x, b.y);
+                            plan.push(Step::Sweep(pose2(&a), pose2(&b)));
+                            Some(State::NextStep)
+                        }
+                    }
+                    Decision::Done(why) => {
+                        r2r::log_info!(log, "DONE: {why}");
+                        plan.push(Step::Dock);
+                        Some(State::NextStep)
+                    }
+                }
                 }
             }
             State::BackOff { start, dist, then } => {
@@ -752,6 +1073,13 @@ fn main() -> Result<()> {
                         let _ = p_pwr.publish(&rb::PowerCmd { request: 1, wake_in_min: 0 });
                     }
                     let soc = soc.unwrap_or(f64::NAN) * 100.0;
+                    if auto.on {
+                        r2r::log_info!(
+                            log,
+                            "AUTO SUMMARY hotspots_done={} incomplete={} area={:.3} m2 predicted={:.2} % actual={:.2} % ratio={:.3} m2/%",
+                            auto.done, auto.incomplete, auto.area_m2, auto.pred_pct, auto.actual_pct, auto.area_m2 / auto.actual_pct.max(1e-6)
+                        );
+                    }
                     r2r::log_info!(log, "MISSION COMPLETE: docked, battery {soc:.0} %, bumper backoffs {stats_bumps}");
                     Some(State::Done)
                 } else {

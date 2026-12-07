@@ -60,6 +60,8 @@ struct Grain {
     x: f64,
     y: f64,
     taken: bool,
+    /// In the capture box now: one pickup draw per pass, not one per tick.
+    inside: bool,
 }
 
 /// Rice grains: `<model name='rice_NNN'>…<pose>x y z …` in the generated SDF.
@@ -73,7 +75,7 @@ fn load_rice(sdf: &str) -> Vec<Grain> {
         let Some(pose) = chunk.split("<pose>").nth(1).and_then(|p| p.split("</pose>").next()) else { continue };
         let v: Vec<f64> = pose.split_whitespace().filter_map(|s| s.parse().ok()).collect();
         if v.len() >= 2 {
-            out.push(Grain { name: name.to_string(), x: v[0], y: v[1], taken: false });
+            out.push(Grain { name: name.to_string(), x: v[0], y: v[1], taken: false, inside: false });
         }
     }
     out
@@ -118,6 +120,9 @@ fn main() -> Result<()> {
     let dock_y = param::<f64>(&node, "dock_y").unwrap_or(-1.0);
     let dock_tol = param::<f64>(&node, "dock_tolerance").unwrap_or(pw::DOCK_ALIGN_TOLERANCE_M as f64);
     let soc0 = param::<f64>(&node, "battery_soc").unwrap_or(0.8);
+    // ADR 0010 §5: chance that a grain under the nozzle is lifted, drawn once per pass. 1 = always (old behaviour).
+    let pickup_p = param::<f64>(&node, "pickup_probability").unwrap_or(1.0).clamp(0.0, 1.0);
+    let rice_seed = param::<i64>(&node, "rice_seed").unwrap_or(7) as u64;
 
     let mut rice = if world_sdf.is_empty() {
         vec![]
@@ -195,6 +200,8 @@ fn main() -> Result<()> {
     let p_tr = node.create_publisher::<std_msg::Float64>("/sim/wheel_right/cmd_force", qos.clone())?;
     let p_batt = node.create_publisher::<sensor::BatteryState>("/sim/battery", qos.clone())?;
     let p_rice = node.create_publisher::<std_msg::Int32>("/sim/rice_collected", qos.clone())?;
+    // One message per grain picked up, for the sim detector (it must stop seeing taken grains).
+    let p_taken = node.create_publisher::<std_msg::String>("/sim/rice_taken", QosProfile::default().reliable().transient_local().keep_last(500))?;
     let p_fan = node.create_publisher::<std_msg::Float64>("/sim/fan_speed", qos.clone())?;
     let p_cur = node.create_publisher::<r2r::geometry_msgs::msg::Vector3>("/sim/motor_current", qos.clone())?;
     let p_led = node.create_publisher::<std_msg::ColorRGBA>("/sim/indicator", qos.clone())?;
@@ -244,6 +251,8 @@ fn main() -> Result<()> {
     let mut breaker = (false, 0.0f64); // (open, seconds over the trip current)
     let mut batt = Battery::new(soc0);
     let mut rng = Rng::new(42);
+    let mut pickup_rng = Rng::new(rice_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut missed = 0i32;
     let mut outs = (DriveOutputs::default(), SensorOutputs::default(), VacuumOutputs::default(), PowerOutputs {
         pi_rail_en: true,
         nano_rail_en: true,
@@ -436,18 +445,31 @@ fn main() -> Result<()> {
                 for g in rice.iter_mut().filter(|g| !g.taken) {
                     let (dx, dy) = (g.x - rx, g.y - ry);
                     let (fx, fy) = (c * dx + s * dy, -s * dx + c * dy); // robot frame
-                    if (fx - vac::NOZZLE_X_M as f64).abs() < 0.012 && fy.abs() < vac::CAPTURE_WIDTH_M as f64 / 2.0 {
-                        g.taken = true;
-                        collected += 1;
-                        r2r::log_info!(log, "picked up {} ({collected} so far)", g.name);
-                        let req = format!("name: \"{}\" type: MODEL", g.name);
-                        let _ = std::process::Command::new("gz")
-                            .args(["service", "-s", &format!("/world/{world_name}/remove"), "--reqtype", "gz.msgs.Entity",
-                                   "--reptype", "gz.msgs.Boolean", "--timeout", "2000", "--req", &req])
-                            .stdout(std::process::Stdio::null())
-                            .stderr(std::process::Stdio::null())
-                            .spawn();
+                    let in_box = (fx - vac::NOZZLE_X_M as f64).abs() < 0.012 && fy.abs() < vac::CAPTURE_WIDTH_M as f64 / 2.0;
+                    if !in_box {
+                        g.inside = false;
+                        continue;
                     }
+                    if g.inside {
+                        continue; // already drawn for this pass
+                    }
+                    g.inside = true;
+                    if pickup_rng.uniform() >= pickup_p {
+                        missed += 1;
+                        r2r::log_info!(log, "missed {} ({missed} misses so far)", g.name);
+                        continue;
+                    }
+                    g.taken = true;
+                    collected += 1;
+                    r2r::log_info!(log, "picked up {} ({collected} so far)", g.name);
+                    let _ = p_taken.publish(&std_msg::String { data: g.name.clone() });
+                    let req = format!("name: \"{}\" type: MODEL", g.name);
+                    let _ = std::process::Command::new("gz")
+                        .args(["service", "-s", &format!("/world/{world_name}/remove"), "--reqtype", "gz.msgs.Entity",
+                               "--reptype", "gz.msgs.Boolean", "--timeout", "2000", "--req", &req])
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn();
                 }
             }
 

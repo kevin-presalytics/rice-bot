@@ -12,15 +12,21 @@ Layout (metres, world frame, origin = room centre, +X east, +Y north):
   - cabinet run along the north wall and a short run on the east wall, each with
     a recessed toe-kick (the thing the D-shaped front has to reach under)
   - a table with four legs (thin lidar targets) and the dog's bowls
-  - rice: scattered around the bowls, plus some under the toe-kick
+  - rice: patches of grains (ADR 0009 §7): around the bowls, in the open, by the east cabinet,
+    and one under the toe-kick
+  - a chair (semi-static) and a small unlabelled object (a toy the detector will not know)
+  - worlds/kitchen_objects.json: ground truth for the sim detector and for scoring
   - a placeholder dock on the west wall
   - an overhead camera (1 Hz) for bird's-eye debug images on /overhead/image
 """
+import argparse
+import json
 import math
 import pathlib
 import random
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "worlds" / "kitchen.sdf"
+OBJECTS_OUT = OUT.with_name("kitchen_objects.json")
 
 ROOM_X, ROOM_Y = 4.0, 3.5
 WALL_T, WALL_H = 0.10, 0.60          # walls only need to be taller than the lidar
@@ -42,8 +48,12 @@ RICE_RGB = (0.97, 0.96, 0.92)
 BOWL_R, BOWL_H, BOWL_MASS, BOWL_MU = 0.09, 0.06, 1.0, 0.6
 
 RICE_SIZE = (0.007, 0.0025, 0.0025)  # one grain of long-grain rice
-RICE_AROUND_BOWLS = 30
-RICE_UNDER_TOE_KICK = 8
+PATCH_GRAINS = 6                     # grains per patch (ADR 0009 §7: the detector sees patches)
+PATCH_RADIUS = 0.035                 # grains scatter within this of the patch centre
+PATCHES_AROUND_BOWLS = 3
+PATCHES_OPEN = 2
+PATCHES_EAST = 1
+PATCHES_UNDER_TOE_KICK = 1
 SEED = 7
 
 ROBOT_SPAWN = (-1.0, 0.3, 0.0)       # for reference; set in sim.launch.py
@@ -87,6 +97,15 @@ def bowl(name, x, y, rgb):
             f"<visual name='v'>{geom}{material(rgb)}</visual></link></model>")
 
 
+def chair(x, y):
+    """Four legs, a seat at 0.45 m and a back: static, semi-static in the object map."""
+    parts = [box(f"chair_leg_{i}", (x + sx * 0.18, y + sy * 0.18, 0.225), (0.03, 0.03, 0.45), (0.35, 0.22, 0.12))
+             for i, (sx, sy) in enumerate([(1, 1), (1, -1), (-1, 1), (-1, -1)])]
+    parts.append(box("chair_seat", (x, y, 0.47), (0.42, 0.42, 0.04), (0.40, 0.26, 0.15)))
+    parts.append(box("chair_back", (x - 0.19, y, 0.72), (0.03, 0.42, 0.45), (0.40, 0.26, 0.15)))
+    return parts
+
+
 def cabinet_run(name, x0, x1, y0, y1, front):
     """Cabinets filling the rectangle x0..x1, y0..y1 (wall side included).
     front is 'north'/'south'/'east'/'west': the side facing the room."""
@@ -124,7 +143,10 @@ def rice(name, x, y, yaw):
 
 
 def main():
-    rng = random.Random(SEED)
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--seed", type=int, default=SEED, help="rice layout seed")
+    args = ap.parse_args()
+    rng = random.Random(args.seed)
     hx, hy = ROOM_X / 2, ROOM_Y / 2
     m = []
 
@@ -154,21 +176,62 @@ def main():
     # Placeholder dock against the west wall (Qi pad + guide; not designed yet).
     m.append(box("dock", (-hx + 0.06, -1.0, 0.04), (0.12, 0.26, 0.08), (0.2, 0.2, 0.2)))
 
-    # Rice around the bowls (not inside them) ...
-    n = 0
-    while n < RICE_AROUND_BOWLS:
+    # Chair, and a small object the detector has no class for (a toy).
+    chair_xy = (-1.2, 0.55)
+    m += chair(*chair_xy)
+    toy_xy = (0.9, 0.2)
+    m.append(box("toy_0", (toy_xy[0], toy_xy[1], 0.03), (0.12, 0.08, 0.06), (0.1, 0.5, 0.9), yaw=0.4))
+
+    # Rice, in patches (ADR 0009 §7): centres first, then grains scattered around each.
+    def clear(x, y):
+        return (all(math.hypot(x - bx, y - by) > BOWL_R + 0.07 for bx, by in bowls)
+                and math.hypot(x - chair_xy[0], y - chair_xy[1]) > 0.35
+                and math.hypot(x - toy_xy[0], y - toy_xy[1]) > 0.20)
+
+    centres = []
+    def pick(kind, sample, count):
+        while sum(1 for c in centres if c[2] == kind) < count:
+            x, y = sample()
+            if clear(x, y) and all(math.hypot(x - cx, y - cy) > 0.25 for cx, cy, _ in centres):
+                centres.append((x, y, kind))
+
+    def around_bowl():
         cx, cy = rng.choice(bowls)
-        r, a = rng.uniform(0.10, 0.40), rng.uniform(0, 2 * math.pi)
-        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
-        if y > north_front_y - 0.005 or any(math.hypot(x - bx, y - by) < 0.10 for bx, by in bowls):
-            continue
-        m.append(rice(f"rice_{n:03d}", x, y, rng.uniform(0, math.pi)))
-        n += 1
-    # ... and under the toe-kick (between the cabinet face and the recessed plinth).
-    for i in range(RICE_UNDER_TOE_KICK):
-        x = rng.uniform(-0.3, 0.6)
-        y = rng.uniform(north_front_y + 0.005, north_front_y + TOE_KICK_D - 0.01)
-        m.append(rice(f"rice_{n + i:03d}", x, y, rng.uniform(0, math.pi)))
+        r, a = rng.uniform(0.18, 0.40), rng.uniform(0, 2 * math.pi)
+        return cx + r * math.cos(a), min(cy + r * math.sin(a), north_front_y - 0.12)
+    pick("bowls", around_bowl, PATCHES_AROUND_BOWLS)
+    pick("open", lambda: (rng.uniform(-0.9, 0.9), rng.uniform(-0.05, 0.6)), PATCHES_OPEN)
+    pick("east", lambda: (rng.uniform(1.05, 1.25), rng.uniform(-0.3, 0.5)), PATCHES_EAST)
+    pick("toe_kick", lambda: (rng.uniform(-0.2, 0.5), north_front_y + 0.05), PATCHES_UNDER_TOE_KICK)
+
+    n = 0
+    patches = []
+    for pi, (cx, cy, kind) in enumerate(centres):
+        names = []
+        for _ in range(PATCH_GRAINS):
+            r, a = PATCH_RADIUS * math.sqrt(rng.random()), rng.uniform(0, 2 * math.pi)
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            if kind == "toe_kick":
+                y = min(max(y, north_front_y + 0.015), north_front_y + TOE_KICK_D - 0.015)
+            name = f"rice_{n:03d}"
+            m.append(rice(name, x, y, rng.uniform(0, math.pi)))
+            names.append([name, round(x, 4), round(y, 4)])
+            n += 1
+        patches.append({"id": f"patch_{pi}", "kind": kind, "x": round(cx, 4), "y": round(cy, 4), "grains": names})
+    n_grains = n
+
+    # Ground truth for the sim detector (Nano sim) and for scoring. Never read by the robot.
+    objects = [
+        {"id": f"dog_bowl_{i}", "class": "dog_bowl", "truth": "movable", "shape": "circle", "x": bx, "y": by,
+         "r": BOWL_R, "h": BOWL_H, "dynamic": True} for i, (bx, by) in enumerate(bowls)
+    ] + [
+        {"id": "chair", "class": "chair", "truth": "semi_static", "shape": "rect", "x": chair_xy[0], "y": chair_xy[1],
+         "w": 0.42, "d": 0.42, "h": 0.95},
+        {"id": "table", "class": "table", "truth": "semi_static", "shape": "rect", "x": tx, "y": ty, "w": tw, "d": td, "h": th},
+        {"id": "toy_0", "class": "unlabelled", "truth": "unknown", "shape": "rect", "x": toy_xy[0], "y": toy_xy[1],
+         "w": 0.12, "d": 0.08, "h": 0.06},
+    ]
+    OBJECTS_OUT.write_text(json.dumps({"seed": args.seed, "objects": objects, "rice_patches": patches}, indent=1))
 
     fr, fg, fb = FLOOR_RGB
     world = f"""<?xml version="1.0"?>
@@ -246,7 +309,7 @@ def main():
 """
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(world)
-    print(f"wrote {OUT} ({len(m)} models, {RICE_AROUND_BOWLS + RICE_UNDER_TOE_KICK} rice grains)")
+    print(f"wrote {OUT} ({len(m)} models, {len(patches)} rice patches, {n_grains} grains) and {OBJECTS_OUT.name}")
 
 
 if __name__ == "__main__":

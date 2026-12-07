@@ -33,12 +33,19 @@ def _rust_nodes(context):
     out = [ExecuteProcess(cmd=[os.path.join(bindir, "can-bridge"), "--ros-args", "-p", sim,
                                "-p", f"can_iface:={lc('can_iface')}"],
                           output="screen", name="can_bridge")]
+    auto = lc("autonomous").lower() == "true"
     if lc("mission").lower() == "true":
         out.append(ExecuteProcess(
             cmd=[os.path.join(bindir, "mission-manager"), "--ros-args", "-p", sim,
                  "-p", f"mission_file:={lc('mission_file')}", "-p", f"map_dir:={lc('map_dir')}",
-                 "-p", f"power_down:={lc('power_down')}"],
+                 "-p", f"power_down:={lc('power_down')}", "-p", f"autonomous:={lc('autonomous')}"],
             output="screen", name="mission_manager"))
+    if auto or lc("semantic_map").lower() == "true":
+        # ADR 0009: the object layer. Detections arrive from the Nano (the sim's sim_detector.py) over UDP.
+        out.append(ExecuteProcess(
+            cmd=[os.path.join(bindir, "semantic-map"), "--ros-args", "-p", sim,
+                 "-p", f"map_dir:={lc('map_dir')}", "-p", f"udp_port:={lc('detections_port')}"],
+            output="screen", name="semantic_map"))
     return out
 
 
@@ -60,6 +67,10 @@ def generate_launch_description():
         DeclareLaunchArgument("mission_file", default_value=per_variant("kitchen_mission", ".txt")),
         DeclareLaunchArgument("map_dir", default_value=os.path.expanduser("~/ricebot_maps")),
         DeclareLaunchArgument("power_down", default_value="false"),
+        # ADR 0010: plan the mission from the map and the object layer instead of reading mission_file.
+        DeclareLaunchArgument("autonomous", default_value="false"),
+        DeclareLaunchArgument("semantic_map", default_value="false"),
+        DeclareLaunchArgument("detections_port", default_value="5800"),
         DeclareLaunchArgument("nav2", default_value="true"),
         DeclareLaunchArgument("bond_timeout", default_value="4.0"),
 

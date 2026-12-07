@@ -17,6 +17,12 @@
 #   --no-mission    bring the stack up without mission_manager (drive it yourself)
 #   --mission FILE  plan file (path inside the containers; default: the variant's kitchen plan)
 #   --soc X         starting battery state of charge, 0..1 (default 0.8)
+#   --auto          autonomous mission (ADR 0009/0010): no plan file. The robot builds its own map,
+#                   finds rice with the (sim) detector, and plans and replans hotspot cleaning
+#   --pickup-p P    chance that a grain under the nozzle is lifted, per pass (default 1; ADR 0010 §5)
+#   --rice-seed N   seed of that random draw (default 7)
+#   --world FILE    world in ricebot_sim/worlds (default kitchen.sdf; kitchen_legacy.sdf = the
+#                   original rice layout the scripted plans were written for)
 #   --timeout S     wall-clock seconds to wait for the mission (default 1800)
 #   --no-wait       start everything and return; check later with `status`
 #
@@ -59,6 +65,7 @@ esac
 
 VARIANT=single_level RTF=1.0 LOCKSTEP=20 CAMERA=true PROFILE=debug GUI=0 MISSION=true
 MISSION_FILE="" SOC=0.8 TIMEOUT=1800 WAIT=1
+AUTO=false PICKUP_P=1.0 RICE_SEED=7 WORLD=kitchen.sdf
 while (($#)); do
   case "$1" in
     --variant) VARIANT="$2"; shift ;;
@@ -71,6 +78,10 @@ while (($#)); do
     --no-mission) MISSION=false ;;
     --mission) MISSION_FILE="$2"; shift ;;
     --soc) SOC="$2"; shift ;;
+    --auto) AUTO=true ;;
+    --pickup-p) PICKUP_P="$2"; shift ;;
+    --rice-seed) RICE_SEED="$2"; shift ;;
+    --world) WORLD="$2"; shift ;;
     --timeout) TIMEOUT="$2"; shift ;;
     --no-wait) WAIT=0 ;;
     -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
@@ -95,6 +106,7 @@ dc exec -T sim bash -lc "cd $SRC && scripts/build.sh $BUILD_ARGS >/tmp/build.log
 echo "== Gazebo + plant: variant $VARIANT, rtf $RTF, lockstep ${LOCKSTEP} ms, camera $CAMERA"
 in_sim "(nohup ros2 launch ricebot_sim sim.launch.py sim_drive:=plant gui:=false \
   variant:=$VARIANT camera:=$CAMERA rtf:=$RTF lockstep_ms:=$LOCKSTEP cargo_profile:=$PROFILE \
+  world:=$WORLD pickup_p:=$PICKUP_P rice_seed:=$RICE_SEED \
   battery_soc:=$SOC x:=-1.825 y:=-1.0 yaw:=3.14159 > /tmp/sim.log 2>&1 &)"
 ok=0
 for _ in $(seq 90); do
@@ -106,11 +118,19 @@ done
 
 echo "== recorder + Pi stack (mission: $MISSION)"
 in_sim "(nohup python3 ros2_ws/src/ricebot_sim/scripts/record_run.py /tmp/run.csv > /tmp/rec.log 2>&1 &)"
+if $AUTO; then
+  # A first run: no map, no objects. (The detector stands in for the Jetson Nano: ADR 0009 §6.)
+  in_pi 'rm -rf /tmp/ricebot_maps'
+  in_sim 'rm -rf /tmp/ricebot_snapshots'
+  in_sim "(nohup python3 ros2_ws/src/ricebot_sim/scripts/sim_detector.py \
+    --objects $SRC/ros2_ws/src/ricebot_sim/worlds/kitchen_objects.json --snapshots /tmp/ricebot_snapshots \
+    > /tmp/det.log 2>&1 &)"
+fi
 MF=""; [[ -n "$MISSION_FILE" ]] && MF="mission_file:=$MISSION_FILE"
 # bond_timeout 0: Nav2's bonds run on wall time, which means nothing to a sim
 # running at rtf != 1 (ADR 0007 §12).
 in_pi "(nohup ros2 launch ricebot_bringup robot.launch.py use_sim_time:=true can_iface:=vcan0 \
-  variant:=$VARIANT mission:=$MISSION $MF cargo_profile:=$PROFILE map_dir:=/tmp/ricebot_maps \
+  variant:=$VARIANT mission:=$MISSION autonomous:=$AUTO $MF cargo_profile:=$PROFILE map_dir:=/tmp/ricebot_maps \
   bond_timeout:=0.0 > /tmp/pi.log 2>&1 &)"
 
 if ((!WAIT)) || [[ $MISSION == false ]]; then
@@ -131,7 +151,12 @@ done
 ((SECONDS >= end)) && echo "  timed out"
 
 echo "== result"
-in_sim 'echo "rice collected: $(grep -c "picked up" /tmp/sim.log)"; grep -a "ticks/s" /tmp/sim.log | tail -1 | sed "s/.*\]: /plant: /"'
+in_sim 'echo "rice collected: $(grep -c "picked up" /tmp/sim.log) of $(grep -aoE "[0-9]+ rice grains" /tmp/sim.log | head -1 | cut -d" " -f1), passes that missed: $(grep -c "missed rice" /tmp/sim.log)"; grep -a "ticks/s" /tmp/sim.log | tail -1 | sed "s/.*\]: /plant: /"'
 in_sim 'python3 ros2_ws/src/ricebot_sim/scripts/analyze_run.py /tmp/run.csv -1.825 -1.0 180 100000 2>/dev/null | tail -1'
+if $AUTO; then
+  echo "== autonomous run"
+  in_pi 'grep -aE "HOTSPOT|EXPLORE|SWEEP|DONE:|AUTO SUMMARY" /tmp/pi.log | sed "s/^.*\[mission_manager\]: //" | cut -c1-330'
+  in_sim 'echo "unknown-object frames saved for retraining: $(ls /tmp/ricebot_snapshots/*_crop.png 2>/dev/null | wc -l)"'
+fi
 in_pi 'grep -aE "WARN|ERROR" /tmp/pi.log | grep -aE "mission_manager|can_bridge" | tail -5'
 exit $result

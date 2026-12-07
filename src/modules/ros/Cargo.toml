@@ -14,3 +14,8 @@ publish = false
 ricebot-can = { path = "../../lib/ricebot-can" }
 ricebot-params = { path = "../../lib/ricebot-params" }
 ricebot-sim-wire = { path = "../../lib/ricebot-sim-wire" }
+
+# The planner is plain Rust and does a lot of grid work (ADR 0010): optimise it even in debug builds,
+# so mission-manager's planning thread takes a second, not a minute.
+[profile.dev.package.mission-planner]
+opt-level = 3

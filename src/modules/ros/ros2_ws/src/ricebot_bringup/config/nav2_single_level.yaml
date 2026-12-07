@@ -81,6 +81,12 @@ global_costmap:
       resolution: 0.025
       track_unknown_space: true
       plugins: [static_layer, obstacle_layer, inflation_layer]
+      # Objects the lidar cannot see (bowls, toys): semantic_map publishes them as a keepout mask (ADR 0009).
+      filters: [keepout_filter]
+      keepout_filter:
+        plugin: nav2_costmap_2d::KeepoutFilter
+        enabled: true
+        filter_info_topic: /costmap_filter_info
       obstacle_layer:
         plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true

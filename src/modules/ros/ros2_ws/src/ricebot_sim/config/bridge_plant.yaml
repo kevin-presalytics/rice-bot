@@ -36,3 +36,11 @@
   ros_type_name: nav_msgs/msg/Odometry
   gz_type_name: gz.msgs.Odometry
   direction: GZ_TO_ROS
+
+# Poses of the world's dynamic models (the dog bowls), for the sim detector (ADR 0009 §6).
+# Names arrive as TF child frame ids. Not available to the robot software.
+- ros_topic_name: /sim/dynamic_pose
+  gz_topic_name: /world/kitchen/dynamic_pose/info
+  ros_type_name: tf2_msgs/msg/TFMessage
+  gz_type_name: gz.msgs.Pose_V
+  direction: GZ_TO_ROS

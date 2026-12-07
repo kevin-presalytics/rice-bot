@@ -1,0 +1,12 @@
+[package]
+name = "mission-planner"
+version = "0.1.0"
+description = "ADR 0010: identify_hotspots, plan_hotspot, the battery cost model and the hotspot scheduler. Plain Rust, no ROS."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ricebot-params.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

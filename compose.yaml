@@ -96,7 +96,11 @@ services:
     working_dir: /workspace/src/modules/models
     environment:
       # Where detections go: the Pi's vision_bridge (localhost in the sim).
-      DETECTION_DEST: ${DETECTION_DEST:-127.0.0.1:5600}
+      DETECTION_DEST: ${DETECTION_DEST:-127.0.0.1:5800}
+      # Where inference runs (ADR 0011): oracle here, or remote on a GPU machine.
+      RICEBOT_VISION_BACKEND: ${RICEBOT_VISION_BACKEND:-oracle}
+      RICEBOT_VISION_URL: ${RICEBOT_VISION_URL:-}
+      RICEBOT_VISION_TOKEN: ${RICEBOT_VISION_TOKEN:-}
     volumes:
       - ./src:/workspace/src
 

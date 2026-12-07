@@ -1,7 +1,8 @@
 //! `semantic_map` (ADR 0009): the object layer.
 //!
 //! Detections arrive from the Nano (in the sim, `sim_detector.py`) as JSON datagrams on a UDP port,
-//! are projected onto the floor with the robot's map pose, tracked, and published as JSON on
+//! are projected onto the floor with the robot's map pose at the time the picture was taken (the
+//! packet's `t`, on the same clock as the odometry stamps; ADR 0011 §4), tracked, and published as JSON on
 //! `/semantic_map/objects` (transient-local, 2 Hz). Tracks other than rice are saved to
 //! `<map_dir>/objects.json` every 10 s so a later run can load them (`load_saved:=true`).
 //!
@@ -16,6 +17,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use futures::{StreamExt, executor::LocalPool, task::LocalSpawnExt};
+use mission_planner::history::PoseHistory;
 use mission_planner::objects::ObjectMap;
 use mission_planner::world::Category;
 use r2r::{QosProfile, nav_msgs::msg::Odometry, std_msgs::msg as std_msg, tf2_msgs::msg::TFMessage};
@@ -59,7 +61,8 @@ fn main() -> Result<()> {
 
     let mut pool = LocalPool::new();
     let sp = pool.spawner();
-    let pose: Rc<RefCell<(Option<RobotPose>, Option<RobotPose>)>> = Rc::new(RefCell::new((None, None)));
+    // map->odom (latest correction) and a short history of odom->base.
+    let pose: Rc<RefCell<(Option<RobotPose>, PoseHistory)>> = Rc::default();
     {
         let (p, s) = (pose.clone(), node.subscribe::<TFMessage>("/tf", QosProfile::default())?);
         sp.spawn_local(s.for_each(move |m| {
@@ -73,7 +76,8 @@ fn main() -> Result<()> {
         let (p, s) = (pose.clone(), node.subscribe::<Odometry>("/odometry/filtered", QosProfile::default())?);
         sp.spawn_local(s.for_each(move |m| {
             let q = &m.pose.pose;
-            p.borrow_mut().1 = Some(RobotPose { x: q.position.x, y: q.position.y, th: yaw_of(&q.orientation) });
+            let t = m.header.stamp.sec as f64 + m.header.stamp.nanosec as f64 * 1e-9;
+            p.borrow_mut().1.push(t, RobotPose { x: q.position.x, y: q.position.y, th: yaw_of(&q.orientation) });
             futures::future::ready(())
         }))?;
     }
@@ -89,6 +93,7 @@ fn main() -> Result<()> {
 
     let mut next_mask = 0.0;
     let (mut next_pub, mut next_save, mut frames, mut buf) = (0.0, 10.0, 0u64, vec![0u8; 65536]);
+    let mut unplaced = 0u64;
     r2r::log_info!(log, "listening for detections on udp 127.0.0.1:{port}");
     loop {
         node.spin_once(Duration::from_millis(5));
@@ -96,10 +101,14 @@ fn main() -> Result<()> {
         let t = now(&clock);
         while let Ok(n) = sock.recv(&mut buf) {
             let Ok(pkt) = serde_json::from_slice::<Packet>(&buf[..n]) else { continue };
-            let p = *pose.borrow();
-            if let (Some(mo), Some(ob)) = p {
-                tracker.update(&pkt, &compose(&mo, &ob), &cam, t);
-                frames += 1;
+            let p = pose.borrow();
+            match (p.0, p.1.at(pkt.t)) {
+                (Some(mo), Some(ob)) => {
+                    tracker.update(&pkt, &compose(&mo, &ob), &cam, t);
+                    frames += 1;
+                }
+                // Not placed rather than placed wrongly: no pose yet, too old, or clocks disagree.
+                _ => unplaced += 1,
             }
         }
         if t >= next_pub {
@@ -129,7 +138,7 @@ fn main() -> Result<()> {
                 let _ = std::fs::rename(&tmp, &saved_path);
             }
             let all = tracker.map(t);
-            r2r::log_info!(log, "{} frames, {} tracks ({} confirmed), {} weak detections", frames, all.tracks.len(), all.tracks.iter().filter(|k| k.confirmed).count(), tracker.weak_seen);
+            r2r::log_info!(log, "{} frames ({} not placed), {} tracks ({} confirmed), {} weak detections", frames, unplaced, all.tracks.len(), all.tracks.iter().filter(|k| k.confirmed).count(), tracker.weak_seen);
         }
     }
 }

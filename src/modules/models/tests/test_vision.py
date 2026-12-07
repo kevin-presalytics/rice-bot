@@ -1,4 +1,5 @@
 import json
+import random
 import shutil
 import tempfile
 import threading
@@ -74,11 +75,13 @@ class RemoteTest(unittest.TestCase):
     def test_infers_and_saves_frames_with_labels(self):
         r = Remote(self.url, token="secret")
         for seq in (1, 2):                      # same connection reused
-            self.assertEqual(r.infer(frame(seq)).model, "oracle")
+            f = frame(seq)
+            f.jpeg += b"%d" % seq               # exact repeats are not kept
+            self.assertEqual(r.infer(f).model, "oracle")
         r.close()
         replay = ReplaySource(self.dir)
         self.assertEqual(len(replay.stems), 2)
-        self.assertEqual(replay.next().jpeg, frame().jpeg)
+        self.assertEqual(replay.next().jpeg, frame().jpeg + b"1")
         with open(replay.stems[0] + ".json") as f:
             self.assertEqual(json.load(f)["labels"][0]["cls"], "rice_patch")
 
@@ -96,6 +99,23 @@ class RemoteTest(unittest.TestCase):
         self.store.max_bytes = 0
         self.assertEqual(Remote(self.url, token="secret").infer(frame()).model, "oracle")
         self.assertEqual(self.store.saved, 0)
+
+
+class SamplingTest(unittest.TestCase):
+    def test_keeps_a_random_share_and_no_repeats(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        store = FrameStore(root, 10 ** 7, keep=0.1, rng=random.Random(1))
+        result = Oracle().infer(frame())
+        for i in range(1000):
+            f = frame(i)
+            f.jpeg += b"%d" % i
+            store.save(f, result)
+        self.assertTrue(60 < store.saved < 140, store.saved)
+        store.keep, before = 1.0, store.saved
+        store.save(frame(), result)
+        store.save(frame(), result)
+        self.assertEqual(store.saved, before + 1)
 
 
 class Safety(unittest.TestCase):

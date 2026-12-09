@@ -1,0 +1,275 @@
+"""Radius search for the single-level layout without the Jetson Nano (ADR 0012).
+
+Starts from the boxes of the working R 218 layout (boxes.json, from export_boxes.py) and shrinks the turning radius
+R in steps. At each R it moves rigid groups of parts in X/Y (and turns them 90 deg) by simulated annealing until
+nothing overlaps, everything is inside the outline, and the vacuum chain stays connected.
+
+LIMITS (read before trusting a number): parts are axis-aligned boxes from the CAD model; the printed bin, fan box and
+riser use their real outline for the outline test only. Walls, ducts and cable runs are NOT modelled, so a pass here
+means "worth modelling", not "fits". Parts are not resized; the bin keeps its 241 ml shape. Heights never change.
+
+Run:  python3 search.py [--keep-nano] [--r-start 218] [--r-min 150] [--step 2] [--seed 1]
+"""
+import argparse, json, math, os, random
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUTLINE_MARGIN = 5.0     # same margin as the original study
+FRONT_X = 41.0           # flat front face is at x 42-50 (bumper); movable parts stay behind it
+Z_TOL = 0.5              # boxes closer than this in Z do not touch
+
+def load():
+    raw = json.load(open(os.path.join(HERE, "boxes.json")))
+    occ = json.load(open(os.path.join(HERE, "occ.json"))) if os.path.exists(os.path.join(HERE, "occ.json")) else {}
+    return {k.split("/", 1)[1]: tuple(v) for k, v in raw.items()}, {k.split("/", 1)[0]: 0 for k in raw}, occ
+
+NANO = {"JetsonNano", "NanoFanAir", "NanoRJ45_Plug", "NanoUSB3_PLACEHOLDER", "NanoUSBC_Plug", "D36V50F5_B"}
+# printed shells, plates, walls: not modelled as obstacles
+SKIP = {"BasePlate_FL", "BasePlate_FR", "BasePlate_RL", "BasePlate_RR", "TopPlate_FL", "TopPlate_FR", "TopPlate_RL",
+        "TopPlate_RR", "Bumper_L", "Bumper_R", "BumperSplice", "CameraCone", "BumperZone", "ScanPlane", "BinHatch",
+        "EStopPanel", "WheelBlank_L", "Seal_BinRim", "Seal_DuctBin", "Seal_FilterLobe"}
+GROUPS = {   # movable rigid groups (member box names)
+    "train": ["Battery_4S_LFP", "RiserDuct"],
+    "bin": ["Bin", "FilterSheet"],
+    "fan": ["FanBox", "WS7040_Blower", "WS7040_Outlet"],
+    "fandrv": ["WS7040_Driver"],
+    "qi": ["QiCoil", "QiMetalFree"],
+    "qirx": ["QiReceiverBoard"],
+    "charger": ["Charger25Click"],
+    "relay": ["Relay_Socket"],
+    "ports": ["ChargePortSpace", "PowerSwitchSpace"],
+    "estop": ["EStop_Body", "EStop_Head"],
+    "fuse": ["FuseBlock"],
+    "sensornode": ["SensorNode_ESP32C6", "Antenna_SensorNode"],
+    "pi": ["RaspberryPi4B", "PiCoolerZone", "PiPortCables"],
+    "canable": ["CANable2", "CANableTerminalAccess", "CANableUSB_Plug"],
+    "drvnode": ["DriveNode_ESP32C6", "DriveNode_SN65HVD230", "Antenna_DriveNode"],
+    "pwrnode": ["PowerNode_ESP32C6", "PowerNode_SN65HVD230", "Antenna_PowerNode"],
+    "dcdcA": ["D36V50F5_A"], "dcdcC": ["D36V28F5"],
+    "caster": ["Caster"],
+}
+REAR_GROUPS = {"ports", "caster"}      # ride on the rear arc: shifted forward by (218 - R) before the search
+NO_FLIP = {"caster", "ports", "estop"}  # not turned
+KEEP_FREE = {"QiMetalFree"}             # keep-outs that only metal / board parts must avoid
+PLASTIC_OK = {"Bin", "FanBox", "RiserDuct", "FilterSheet"}
+
+def inter(a, b):
+    """XY penetration depth if z overlaps, else 0 (min of x and y overlap)."""
+    if min(a[5], b[5]) - max(a[4], b[4]) <= Z_TOL: return 0.0
+    ox = min(a[1], b[1]) - max(a[0], b[0]); oy = min(a[3], b[3]) - max(a[2], b[2])
+    return min(ox, oy) if ox > 0 and oy > 0 else 0.0
+
+def xf(box, cx, cy, rot, dx, dy):
+    x0, x1, y0, y1, z0, z1 = box
+    if rot:
+        a = (cx - (y1 - cy), cx - (y0 - cy)); b = (cy + (x0 - cx), cy + (x1 - cx))
+        x0, x1, y0, y1 = a[0], a[1], b[0], b[1]
+    return (x0 + dx, x1 + dx, y0 + dy, y1 + dy, z0, z1)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--keep-nano", action="store_true"); ap.add_argument("--r-start", type=float, default=218)
+    ap.add_argument("--r-min", type=float, default=150); ap.add_argument("--step", type=float, default=2)
+    ap.add_argument("--seed", type=int, default=1); ap.add_argument("--iters", type=int, default=30000)
+    ap.add_argument("--tries", type=int, default=6); ap.add_argument("--out", default=os.path.join(HERE, "result.json"))
+    a = ap.parse_args()
+    random.seed(a.seed)
+    boxes, _, occ = load()
+    if not a.keep_nano:
+        for n in NANO: boxes.pop(n, None)
+    for n in SKIP: boxes.pop(n, None)
+    # the Nano-only keep-out groups disappear with their parts; keep-nano adds them as one fixed block
+    member = {n: g for g, ns in GROUPS.items() for n in ns}
+    fixed = {n: b for n, b in boxes.items() if n not in member}
+    if a.keep_nano:
+        for n in NANO:
+            if n in fixed: pass
+    grp = {g: [(n, boxes[n]) for n in ns if n in boxes] for g, ns in GROUPS.items()}
+    center = {g: (sum(b[0] + b[1] for _, b in m) / (2 * len(m)), sum(b[2] + b[3] for _, b in m) / (2 * len(m)))
+              for g, m in grp.items() if m}
+    names = list(center)
+    # intrinsic contacts of the working layout (pairs that already overlap are intentional: blower in fan box, etc.)
+    allb = dict(boxes)
+    exempt = set()
+    ns_ = list(allb)
+    for i in range(len(ns_)):
+        for j in range(i + 1, len(ns_)):
+            if inter(allb[ns_[i]], allb[ns_[j]]) > 0.2: exempt.add(frozenset((ns_[i], ns_[j])))
+    # outline points per box: real outline for the printed shells, corners otherwise
+    KEEPOUT = {"QiMetalFree", "NanoFanAir", "PiCoolerZone", "PiPortCables", "CANableTerminalAccess", "CANableUSB_Plug",
+               "Antenna_SensorNode", "Antenna_DriveNode", "Antenna_PowerNode", "ChargePortSpace", "PowerSwitchSpace"}
+    def outline_pts(n, b):
+        if n in KEEPOUT: return []
+        if n in occ and occ[n]: return occ[n]
+        return [(b[0], b[2]), (b[0], b[3]), (b[1], b[2]), (b[1], b[3])]
+
+    def group_boxes(g, st, R):
+        dx, dy, rot = st
+        cx, cy = center[g]
+        out = []
+        for n, b in grp[g]:
+            out.append((n, xf(b, cx, cy, rot, dx, dy)))
+        return out
+
+    def pts_of(g, st):
+        dx, dy, rot = st; cx, cy = center[g]; out = []
+        for n, b in grp[g]:
+            for (x, y) in outline_pts(n, b):
+                if rot: x, y = cx - (y - cy), cy + (x - cx)
+                out.append((x + dx, y + dy))
+        return out
+
+    def energy_group(g, state, R, boxes_cache):
+        e = 0.0
+        mine = boxes_cache[g]
+        lim = R - OUTLINE_MARGIN
+        if g not in ("estop", "ports"):
+            for (x, y) in pts_of(g, state[g]):
+                r = math.hypot(x, y)
+                if r > lim: e += (r - lim) ** 2
+        for n, b in mine:
+            if b[1] > FRONT_X and g not in ("estop",) and "Antenna" not in n and "Keep" not in n: e += (b[1] - FRONT_X) ** 2
+            for m, o in fixed.items():
+                if frozenset((n, m)) in exempt: continue
+                d = inter(b, o)
+                if d > 0: e += d * d
+        return e
+
+    def pairs_group(g, boxes_cache):
+        e = 0.0
+        for n, b in boxes_cache[g]:
+            for h, other in boxes_cache.items():
+                if h == g: continue
+                for m, o in other:
+                    if frozenset((n, m)) in exempt: continue
+                    d = inter(b, o)
+                    if d > 0: e += d * d
+        return e
+
+    def constraints(state, boxes_cache, R):
+        e = 0.0
+        def bb(g, n):
+            for m, b in boxes_cache[g]:
+                if m == n: return b
+        bat, bn, fan = bb("train", "Battery_4S_LFP"), bb("bin", "Bin"), bb("fan", "FanBox")
+        # bin sits directly behind the battery and shares its Y range (duct C); fan box overlaps the bin lobe
+        e += (abs(bn[1] - (bat[0] - 3)) > 4) * (abs(bn[1] - (bat[0] - 3)) - 4) ** 2
+        ov = min(bn[3], bat[3]) - max(bn[2], bat[2]); e += max(0, 45 - ov) ** 2
+        ox = min(fan[1], bn[1]) - max(fan[0], bn[0]); oy = min(fan[3], bn[3]) - max(fan[2], bn[2])
+        e += max(0, 20 - ox) ** 2 + max(0, 25 - oy) ** 2
+        # e-stop head outer face on the outline, axis along Y
+        h = bb("estop", "EStop_Head")
+        for (x, y) in ((h[0], h[3]), (h[1], h[3])):
+            rr = math.hypot(x, y)
+            if rr > R: e += (rr - R) ** 2
+        e += max(0, (R - 6) - math.hypot(h[1] if abs(h[1]) > abs(h[0]) else h[0], h[3])) ** 2 * 0.2
+        # caster on the centre line, rear edge near the arc
+        c = bb("caster", "Caster"); e += (c[2] + c[3]) ** 2 * 0 + (abs(c[0] + (R - 22)) > 3) * (abs(c[0] + (R - 22)) - 3) ** 2
+        # Qi coil under the bin (the dock pad is under the rear): coil inside the bin footprint in X, within 30 mm in Y
+        q = bb("qi", "QiCoil"); e += max(0, abs((q[0] + q[1]) / 2 - (bn[0] + bn[1]) / 2) - 25) ** 2 * 0.5
+        return e
+
+    def solve(R, start, tries):
+        best = None
+        for t in range(tries):
+            st = {g: list(v) for g, v in start.items()}
+            cache = {g: group_boxes(g, st[g], R) for g in names}
+            def total():
+                return sum(energy_group(g, st, R, cache) for g in names) + 0.5 * sum(pairs_group(g, cache) for g in names) + constraints(st, cache, R)
+            e = total()
+            T0, T1 = 6.0, 0.05
+            for it in range(a.iters):
+                T = T0 * (T1 / T0) ** (it / a.iters); s = 14 * (0.05 + 0.95 * (1 - it / a.iters))
+                g = random.choice(names)
+                old, oldc = list(st[g]), cache[g]
+                if random.random() < 0.03 and g not in ("caster", "ports", "estop"):
+                    # jump: put the group centre anywhere in the rear/side area (the way out of a local minimum)
+                    cx, cy = center[g]; ang = random.uniform(0, 2 * math.pi); rad = random.uniform(0, R - 20)
+                    tx, ty = rad * math.cos(ang), rad * math.sin(ang)
+                    if tx > FRONT_X - 10: tx = random.uniform(-R + 30, 0)
+                    st[g][0], st[g][1] = tx - cx, ty - cy
+                    if g not in NO_FLIP and random.random() < 0.5: st[g][2] ^= 1
+                elif random.random() < 0.05 and g not in NO_FLIP: st[g][2] ^= 1; st[g][0] += random.gauss(0, s); st[g][1] += random.gauss(0, s)
+                else:
+                    st[g][0] += random.gauss(0, s); st[g][1] += random.gauss(0, s)
+                    if g in ("caster",): st[g][1] = 0
+                cache[g] = group_boxes(g, st[g], R)
+                before = energy_group(g, {g: old}, R, {**cache, g: oldc}) + pairs_group(g, {**cache, g: oldc})
+                after = energy_group(g, st, R, cache) + pairs_group(g, cache)
+                # chain constraints can change with any member; recompute them in full (cheap)
+                en = e - before + after
+                cons_new = constraints(st, cache, R)
+                cons_old = constraints({**st, g: old}, {**cache, g: oldc}, R)
+                en += cons_new - cons_old
+                if en < e or random.random() < math.exp((e - en) / T):
+                    e = en
+                else:
+                    st[g] = old; cache[g] = oldc
+                if e < 0.02: break
+            e = total()
+            for rel in range(4):          # stuck: move the worst group to the best spot on a grid, then settle again
+                if e < 0.02: break
+                worst = max(names, key=lambda h: energy_group(h, st, R, cache) + pairs_group(h, cache))
+                bestpos = None
+                cx, cy = center[worst]
+                for rot in ((0, 1) if worst not in NO_FLIP else (0,)):
+                    for tx in range(int(-R), 40, 5):
+                        for ty in range(int(-R), int(R), 5):
+                            if worst == "caster" and ty != 0: continue
+                            if math.hypot(tx - cx - st[worst][0], ty - cy - st[worst][1]) < 40 and rot == st[worst][2]: continue
+                            trial = [tx - cx, ty - cy, rot] if rot == 0 else [tx - cx, ty - cy, 1]
+                            old, oldc = st[worst], cache[worst]
+                            st[worst], cache[worst] = trial, group_boxes(worst, trial, R)
+                            en = energy_group(worst, st, R, cache) + pairs_group(worst, cache) + constraints(st, cache, R)
+                            st[worst], cache[worst] = old, oldc
+                            if bestpos is None or en < bestpos[0]: bestpos = (en, trial)
+                st[worst] = list(bestpos[1]); cache[worst] = group_boxes(worst, st[worst], R)
+                e = total()
+                for it in range(a.iters // 3):
+                    T = 1.0 * (0.05 / 1.0) ** (it / (a.iters // 3)); s = 6
+                    g = random.choice(names); old, oldc = list(st[g]), cache[g]
+                    st[g][0] += random.gauss(0, s); st[g][1] += random.gauss(0, s)
+                    if g == "caster": st[g][1] = 0
+                    cache[g] = group_boxes(g, st[g], R)
+                    before = energy_group(g, {g: old}, R, {**cache, g: oldc}) + pairs_group(g, {**cache, g: oldc}) + constraints({**st, g: old}, {**cache, g: oldc}, R)
+                    after = energy_group(g, st, R, cache) + pairs_group(g, cache) + constraints(st, cache, R)
+                    en = e - before + after
+                    if en < e or random.random() < math.exp((e - en) / T): e = en
+                    else: st[g] = old; cache[g] = oldc
+                    if e < 0.02: break
+                e = total()
+            if best is None or e < best[0]: best = (e, {g: list(v) for g, v in st.items()})
+            if best[0] < 0.02: break
+        return best
+
+    start = {g: [0.0, 0.0, 0] for g in names}
+    for g in REAR_GROUPS: start[g][0] = 0.0
+    last_ok = None
+    R = a.r_start
+    while R >= a.r_min:
+        s0 = {g: list(v) for g, v in start.items()}
+        for g in REAR_GROUPS & set(names): s0[g][0] = start[g][0] + a.step * (1 if last_ok else 0)
+        e, st = solve(R, s0, a.tries)
+        print("R %.0f  (%.0f mm wide)  energy %.3f  %s" % (R, 2 * R, e, "FITS" if e < 0.05 else "no fit"), flush=True)
+        if e >= 0.05:
+            cache = {g: group_boxes(g, st[g], R) for g in names}
+            print("  binding terms at the failed radius:")
+            for g in names:
+                own, pr = energy_group(g, st, R, cache), pairs_group(g, cache)
+                if own + pr > 0.01: print("   %-11s own %.2f  pairs %.2f" % (g, own, pr))
+            print("   chain constraints %.2f" % constraints(st, cache, R))
+            for g in names:
+                if energy_group(g, st, R, cache) > 0.01:
+                    print("   %s state %s" % (g, [round(v, 1) for v in st[g]]))
+                    for n, b in cache[g]:
+                        offs = [(m, round(inter(b, o), 2)) for m, o in fixed.items() if frozenset((n, m)) not in exempt and inter(b, o) > 0]
+                        print("     %s box %s overlaps %s front %.1f" % (n, [round(v) for v in b], offs, b[1]))
+                    print("     outline max r %.1f lim %.1f" % (max(math.hypot(x, y) for x, y in pts_of(g, st[g])), R - OUTLINE_MARGIN))
+            break
+        last_ok = (R, st); start = st
+        R -= a.step
+    if last_ok:
+        json.dump({"R": last_ok[0], "state": last_ok[1], "centers": center, "nano_removed": not a.keep_nano}, open(a.out, "w"), indent=1)
+        print("smallest R that fit:", last_ok[0], "->", a.out)
+
+if __name__ == "__main__":
+    main()

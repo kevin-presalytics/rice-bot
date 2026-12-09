@@ -137,10 +137,10 @@ def main():
         e = 0.0
         mine = boxes_cache[g]
         lim = R - OUTLINE_MARGIN
-        if g not in ("estop", "ports"):
+        if g != "ports":
             for (x, y) in pts_of(g, state[g]):
                 r = math.hypot(x, y)
-                if r > lim: e += (r - lim) ** 2
+                if r > (R if g == "estop" else lim): e += (r - (R if g == "estop" else lim)) ** 2
         for n, b in mine:
             if b[1] > FRONT_X and g not in ("estop",) and "Antenna" not in n and "Keep" not in n: e += (b[1] - FRONT_X) ** 2
             for m, o in fixed.items():
@@ -171,12 +171,14 @@ def main():
         ov = min(bn[3], bat[3]) - max(bn[2], bat[2]); e += max(0, bat_overlap - ov) ** 2
         ox = min(fan[1], bn[1]) - max(fan[0], bn[0]); oy = min(fan[3], bn[3]) - max(fan[2], bn[2])
         e += max(0, 20 - ox) ** 2 + max(0, min(25.0, 0.8 * (bn[3] - bn[2])) - oy) ** 2
-        # e-stop head outer face on the outline, axis along Y
-        h = bb("estop", "EStop_Head")
+        # e-stop: left side wall only, axis along Y, head on the outline (both head corners within R and within 8 mm of it)
+        h = bb("estop", "EStop_Head"); body = bb("estop", "EStop_Body")
+        e += max(0, 40 - body[2]) ** 2                       # body must be on the left (y > 40)
         for (x, y) in ((h[0], h[3]), (h[1], h[3])):
             rr = math.hypot(x, y)
             if rr > R: e += (rr - R) ** 2
-        e += max(0, (R - 6) - math.hypot(h[1] if abs(h[1]) > abs(h[0]) else h[0], h[3])) ** 2 * 0.2
+        e += max(0, (R - 8) - max(math.hypot(h[0], h[3]), math.hypot(h[1], h[3]))) ** 2 * 0.2
+        e += max(0, body[3] - h[2]) ** 2                      # head is further out than the body
         # caster on the centre line, rear edge near the arc
         c = bb("caster", "Caster"); e += (c[2] + c[3]) ** 2 * 0 + (abs(c[0] + (R - 22)) > 3) * (abs(c[0] + (R - 22)) - 3) ** 2
         # Qi coil under the bin (the dock pad is under the rear): coil inside the bin footprint in X, within 30 mm in Y

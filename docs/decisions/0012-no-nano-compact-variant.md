@@ -46,6 +46,8 @@ Hard floors, from the existing model:
 - **Single level only.** A raised rear deck (C) or the two-level master (D) is rejected: the extra height behind the axle hurts manoeuvring around toe kicks. The robot's own height limit is not the issue, the shape is.
 - Camera on the Pi's CSI port; option A chosen as the starting point.
 
+> **Correction (2026-12-09).** The first searches let the e-stop jump to the right side with its head pointing inward and no outline test, so the numbers below (202, 200, 198) are not valid. After the fix (left wall only, head on the outline, body inside) the corrected results are: full battery and bin R 204 (best of 5 seeds; the others 206 or stuck at 218), flat boards allowed to hang or sit on the floor R 206 (best of 3). The battery/bin sweep was not rerun, so treat its numbers as unconfirmed; the conclusion that stacking does not help still holds.
+
 ## Layout search results (`cad/scripts/layout-search`, boxes only, no walls or ducts)
 
 | Battery (Y length) | Bin | Smallest R that fit (best seed) |

@@ -70,6 +70,8 @@ def main():
     ap.add_argument("--keep-nano", action="store_true"); ap.add_argument("--r-start", type=float, default=218)
     ap.add_argument("--r-min", type=float, default=150); ap.add_argument("--step", type=float, default=2)
     ap.add_argument("--seed", type=int, default=1); ap.add_argument("--iters", type=int, default=30000)
+    ap.add_argument("--bat-len", type=float, default=130.0, help="battery length along Y (default 130, the modelled pack; x 70 and z 35 unchanged)")
+    ap.add_argument("--bin-scale", type=float, default=1.0, help="bin footprint scale along Y (0.64 = the master's 154 ml against 241 ml)")
     ap.add_argument("--tries", type=int, default=6); ap.add_argument("--out", default=os.path.join(HERE, "result.json"))
     a = ap.parse_args()
     random.seed(a.seed)
@@ -77,6 +79,12 @@ def main():
     if not a.keep_nano:
         for n in NANO: boxes.pop(n, None)
     for n in SKIP: boxes.pop(n, None)
+    b = boxes["Battery_4S_LFP"]; c = (b[2] + b[3]) / 2
+    boxes["Battery_4S_LFP"] = (b[0], b[1], c - a.bat_len / 2, c + a.bat_len / 2, b[4], b[5])
+    bn = boxes["Bin"]; y0n = bn[3] - (bn[3] - bn[2]) * a.bin_scale          # shrink from the -Y end, lobe end stays
+    boxes["Bin"] = (bn[0], bn[1], y0n, bn[3], bn[4], bn[5])
+    if "Bin" in occ: occ["Bin"] = [p for p in occ["Bin"] if p[1] >= y0n]
+    bat_overlap = min(45.0, 0.6 * a.bat_len)
     # the Nano-only keep-out groups disappear with their parts; keep-nano adds them as one fixed block
     member = {n: g for g, ns in GROUPS.items() for n in ns}
     fixed = {n: b for n, b in boxes.items() if n not in member}
@@ -153,9 +161,9 @@ def main():
         bat, bn, fan = bb("train", "Battery_4S_LFP"), bb("bin", "Bin"), bb("fan", "FanBox")
         # bin sits directly behind the battery and shares its Y range (duct C); fan box overlaps the bin lobe
         e += (abs(bn[1] - (bat[0] - 3)) > 4) * (abs(bn[1] - (bat[0] - 3)) - 4) ** 2
-        ov = min(bn[3], bat[3]) - max(bn[2], bat[2]); e += max(0, 45 - ov) ** 2
+        ov = min(bn[3], bat[3]) - max(bn[2], bat[2]); e += max(0, bat_overlap - ov) ** 2
         ox = min(fan[1], bn[1]) - max(fan[0], bn[0]); oy = min(fan[3], bn[3]) - max(fan[2], bn[2])
-        e += max(0, 20 - ox) ** 2 + max(0, 25 - oy) ** 2
+        e += max(0, 20 - ox) ** 2 + max(0, min(25.0, 0.8 * (bn[3] - bn[2])) - oy) ** 2
         # e-stop head outer face on the outline, axis along Y
         h = bb("estop", "EStop_Head")
         for (x, y) in ((h[0], h[3]), (h[1], h[3])):

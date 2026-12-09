@@ -48,6 +48,8 @@ GROUPS = {   # movable rigid groups (member box names)
     "caster": ["Caster"],
 }
 REAR_GROUPS = {"ports", "caster"}      # ride on the rear arc: shifted forward by (218 - R) before the search
+CEILING_Z = 71.0          # top-plate underside seen in the model (boards hang to here)
+LEVELLABLE = {"charger", "drvnode", "pwrnode", "canable", "fuse", "qirx", "fandrv", "sensornode"}
 NO_FLIP = {"caster", "ports", "estop"}  # not turned
 KEEP_FREE = {"QiMetalFree"}             # keep-outs that only metal / board parts must avoid
 PLASTIC_OK = {"Bin", "FanBox", "RiserDuct", "FilterSheet"}
@@ -58,12 +60,12 @@ def inter(a, b):
     ox = min(a[1], b[1]) - max(a[0], b[0]); oy = min(a[3], b[3]) - max(a[2], b[2])
     return min(ox, oy) if ox > 0 and oy > 0 else 0.0
 
-def xf(box, cx, cy, rot, dx, dy):
+def xf(box, cx, cy, rot, dx, dy, dz=0.0):
     x0, x1, y0, y1, z0, z1 = box
     if rot:
         a = (cx - (y1 - cy), cx - (y0 - cy)); b = (cy + (x0 - cx), cy + (x1 - cx))
         x0, x1, y0, y1 = a[0], a[1], b[0], b[1]
-    return (x0 + dx, x1 + dx, y0 + dy, y1 + dy, z0, z1)
+    return (x0 + dx, x1 + dx, y0 + dy, y1 + dy, z0 + dz, z1 + dz)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -72,6 +74,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1); ap.add_argument("--iters", type=int, default=30000)
     ap.add_argument("--bat-len", type=float, default=130.0, help="battery length along Y (default 130, the modelled pack; x 70 and z 35 unchanged)")
     ap.add_argument("--bin-scale", type=float, default=1.0, help="bin footprint scale along Y (0.64 = the master's 154 ml against 241 ml)")
+    ap.add_argument("--level-z", action="store_true", help="flat boards may hang from the top plate or sit on the floor (CEILING_Z / their own z)")
     ap.add_argument("--tries", type=int, default=6); ap.add_argument("--out", default=os.path.join(HERE, "result.json"))
     a = ap.parse_args()
     random.seed(a.seed)
@@ -110,16 +113,20 @@ def main():
         if n in occ and occ[n]: return occ[n]
         return [(b[0], b[2]), (b[0], b[3]), (b[1], b[2]), (b[1], b[3])]
 
+    KEEPOUT_NAMES = {"QiMetalFree", "NanoFanAir", "PiCoolerZone", "PiPortCables", "CANableTerminalAccess", "CANableUSB_Plug", "Antenna_SensorNode", "Antenna_DriveNode", "Antenna_PowerNode", "ChargePortSpace", "PowerSwitchSpace"}
+    def n_is_part(n): return n not in KEEPOUT_NAMES
     def group_boxes(g, st, R):
-        dx, dy, rot = st
+        dx, dy, rot = st[:3]
+        zm = st[3] if len(st) > 3 else 0
         cx, cy = center[g]
+        dz = (CEILING_Z - max(b[5] for _, b in grp[g] if n_is_part(_))) if zm else 0.0
         out = []
         for n, b in grp[g]:
-            out.append((n, xf(b, cx, cy, rot, dx, dy)))
+            out.append((n, xf(b, cx, cy, rot, dx, dy, dz)))
         return out
 
     def pts_of(g, st):
-        dx, dy, rot = st; cx, cy = center[g]; out = []
+        dx, dy, rot = st[:3]; cx, cy = center[g]; out = []
         for n, b in grp[g]:
             for (x, y) in outline_pts(n, b):
                 if rot: x, y = cx - (y - cy), cy + (x - cx)
@@ -189,7 +196,9 @@ def main():
                 T = T0 * (T1 / T0) ** (it / a.iters); s = 14 * (0.05 + 0.95 * (1 - it / a.iters))
                 g = random.choice(names)
                 old, oldc = list(st[g]), cache[g]
-                if random.random() < 0.03 and g not in ("caster", "ports", "estop"):
+                if a.level_z and g in LEVELLABLE and random.random() < 0.04:
+                    st[g][3] ^= 1
+                elif random.random() < 0.03 and g not in ("caster", "ports", "estop"):
                     # jump: put the group centre anywhere in the rear/side area (the way out of a local minimum)
                     cx, cy = center[g]; ang = random.uniform(0, 2 * math.pi); rad = random.uniform(0, R - 20)
                     tx, ty = rad * math.cos(ang), rad * math.sin(ang)
@@ -224,7 +233,7 @@ def main():
                         for ty in range(int(-R), int(R), 5):
                             if worst == "caster" and ty != 0: continue
                             if math.hypot(tx - cx - st[worst][0], ty - cy - st[worst][1]) < 40 and rot == st[worst][2]: continue
-                            trial = [tx - cx, ty - cy, rot] if rot == 0 else [tx - cx, ty - cy, 1]
+                            trial = [tx - cx, ty - cy, rot, st[worst][3]]
                             old, oldc = st[worst], cache[worst]
                             st[worst], cache[worst] = trial, group_boxes(worst, trial, R)
                             en = energy_group(worst, st, R, cache) + pairs_group(worst, cache) + constraints(st, cache, R)
@@ -249,7 +258,7 @@ def main():
             if best[0] < 0.02: break
         return best
 
-    start = {g: [0.0, 0.0, 0] for g in names}
+    start = {g: [0.0, 0.0, 0, 0] for g in names}
     for g in REAR_GROUPS: start[g][0] = 0.0
     last_ok = None
     R = a.r_start

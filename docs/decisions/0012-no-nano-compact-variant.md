@@ -57,6 +57,10 @@ Hard floors, from the existing model:
 
 Seeds differ by about ±4 mm. A smaller battery and bin buy about 2 %, so option B is not worth its runtime loss. Capacity here is only a volume ratio (assumed proportional); no cell layout was checked. What sets the floor below R 198 was not identified: the extreme case (near-zero battery and bin) did not converge because of the search's own linking rules.
 
+### Stacking flat boards (owner: a second level is allowed only if it stays under the toe kick)
+
+The usable band between the base-plate top and the top-plate underside is about 46 mm (z 25 to 71, from the model). The battery, blower, relay, e-stop and bin are 35 to 45 mm tall and cannot be stacked. The flat boards (charger, drive and power nodes, CANable, fuse block, sensor node, Qi receiver) total about 70 cm² and were allowed to sit on the floor or hang from the top plate (`search.py --level-z`). Six seeds: best R 204, five stuck at 216-218. No gain over R 202, and the search is noisy. The blocker at R 202 was the fan box (a tall, wall-hugging part), not a flat board. Vertical stacking of boards is therefore not the lever; the tall vacuum parts are.
+
 ## Open questions for the owner
 
 1. Which option, or what target radius? (14 in is R 178.)

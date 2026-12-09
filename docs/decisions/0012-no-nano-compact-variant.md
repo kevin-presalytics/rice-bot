@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed. Options only; nothing is decided or modelled yet |
+| **Status** | Proposed. Owner ruled out any second level (2026-12-09); A or B remains |
 | **Date** | 2026-12-09 |
 | **Affects** | `cad/` (a new variant, copied from `cad/alt-single-level`), the camera path, the power tree. Builds on [ADR 0011](0011-remote-inference.md); amends [ADR 0002](0002-compute-architecture.md) and [ADR 0004](0004-chassis-layout.md) for this variant only |
 
@@ -40,6 +40,22 @@ Hard floors, from the existing model:
 | **B** | A, plus a smaller battery (for example 2 × 65 × 65 mm cells; capacity and runtime fall) | ~185–190 | Less runtime; needs a battery decision (ADR 0003) |
 | **C** | A, plus a raised rear deck behind the axle only (two levels at the back, one in front) | ~175–180 | Taller rear; the toe-kick limit still applies to the front only; more parts |
 | **D** | Start from the two-level master (R 175) and drop the Nano there | below 175 possible | Not single level; the master has no toe-kick fit |
+
+## Owner constraints (2026-12-09)
+
+- **Single level only.** A raised rear deck (C) or the two-level master (D) is rejected: the extra height behind the axle hurts manoeuvring around toe kicks. The robot's own height limit is not the issue, the shape is.
+- Camera on the Pi's CSI port; option A chosen as the starting point.
+
+## Layout search results (`cad/scripts/layout-search`, boxes only, no walls or ducts)
+
+| Battery (Y length) | Bin | Smallest R that fit (best seed) |
+|---|---|---|
+| 130 mm (modelled pack) | 241 ml | 202 |
+| 100 | 241 ml | 200 |
+| 85 | about 154 ml | 198 |
+| 70 | about 120 ml | 198 |
+
+Seeds differ by about ±4 mm. A smaller battery and bin buy about 2 %, so option B is not worth its runtime loss. Capacity here is only a volume ratio (assumed proportional); no cell layout was checked. What sets the floor below R 198 was not identified: the extreme case (near-zero battery and bin) did not converge because of the search's own linking rules.
 
 ## Open questions for the owner
 

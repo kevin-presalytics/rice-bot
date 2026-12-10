@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed. Owner ruled out any second level (2026-12-09); A or B remains |
+| **Status** | Not pursued (owner, 2026-12-09): removing the Nano only gets R 218 to about R 204, so the single-level design keeps the Nano. Study kept for reference |
 | **Date** | 2026-12-09 |
 | **Affects** | `cad/` (a new variant, copied from `cad/alt-single-level`), the camera path, the power tree. Builds on [ADR 0011](0011-remote-inference.md); amends [ADR 0002](0002-compute-architecture.md) and [ADR 0004](0004-chassis-layout.md) for this variant only |
 

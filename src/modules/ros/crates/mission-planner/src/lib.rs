@@ -1,5 +1,7 @@
 //! ADR 0010 mission planning, as plain Rust (no ROS): the planner is unit-tested
 //! against synthetic rooms, and `mission-manager` calls it in-process.
+pub mod assign;
+pub mod kalman;
 pub mod geom;
 pub mod world;
 pub mod cover;

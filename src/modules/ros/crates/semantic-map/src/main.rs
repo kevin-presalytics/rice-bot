@@ -60,6 +60,7 @@ fn main() -> Result<()> {
     let mut pool = LocalPool::new();
     let sp = pool.spawner();
     let pose: Rc<RefCell<(Option<RobotPose>, Option<RobotPose>)>> = Rc::new(RefCell::new((None, None)));
+    let history = Rc::new(RefCell::new(PoseHistory::default()));
     {
         let (p, s) = (pose.clone(), node.subscribe::<TFMessage>("/tf", QosProfile::default())?);
         sp.spawn_local(s.for_each(move |m| {
@@ -71,9 +72,15 @@ fn main() -> Result<()> {
             futures::future::ready(())
         }))?;
         let (p, s) = (pose.clone(), node.subscribe::<Odometry>("/odometry/filtered", QosProfile::default())?);
+        let h = history.clone();
         sp.spawn_local(s.for_each(move |m| {
             let q = &m.pose.pose;
-            p.borrow_mut().1 = Some(RobotPose { x: q.position.x, y: q.position.y, th: yaw_of(&q.orientation) });
+            let odom = RobotPose { x: q.position.x, y: q.position.y, th: yaw_of(&q.orientation) };
+            p.borrow_mut().1 = Some(odom);
+            if let Some(mo) = p.borrow().0 {
+                let t = m.header.stamp.sec as f64 + m.header.stamp.nanosec as f64 * 1e-9;
+                h.borrow_mut().push(t, compose(&mo, &odom));
+            }
             futures::future::ready(())
         }))?;
     }
@@ -88,6 +95,7 @@ fn main() -> Result<()> {
     let now = |c: &std::sync::Arc<std::sync::Mutex<r2r::Clock>>| c.lock().unwrap().get_now().map(|d| d.as_secs_f64()).unwrap_or(0.0);
 
     let mut next_mask = 0.0;
+    let mut late = 0u64;
     let (mut next_pub, mut next_save, mut frames, mut buf) = (0.0, 10.0, 0u64, vec![0u8; 65536]);
     r2r::log_info!(log, "listening for detections on udp 127.0.0.1:{port}");
     loop {
@@ -96,10 +104,12 @@ fn main() -> Result<()> {
         let t = now(&clock);
         while let Ok(n) = sock.recv(&mut buf) {
             let Ok(pkt) = serde_json::from_slice::<Packet>(&buf[..n]) else { continue };
-            let p = *pose.borrow();
-            if let (Some(mo), Some(ob)) = p {
-                tracker.update(&pkt, &compose(&mo, &ob), &cam, t);
-                frames += 1;
+            match history.borrow().at(pkt.t) {
+                Some(p) => {
+                    tracker.update(&pkt, &p, &cam, t);
+                    frames += 1;
+                }
+                None => late += 1,
             }
         }
         if t >= next_pub {
@@ -129,7 +139,7 @@ fn main() -> Result<()> {
                 let _ = std::fs::rename(&tmp, &saved_path);
             }
             let all = tracker.map(t);
-            r2r::log_info!(log, "{} frames, {} tracks ({} confirmed), {} weak detections", frames, all.tracks.len(), all.tracks.iter().filter(|k| k.confirmed).count(), tracker.weak_seen);
+            r2r::log_info!(log, "{} frames, {} tracks ({} confirmed), {} weak detections, {late} packets outside the pose history", frames, all.tracks.len(), all.tracks.iter().filter(|k| k.confirmed).count(), tracker.weak_seen);
         }
     }
 }

@@ -63,7 +63,9 @@ Both are in the `map` frame, which starts at the dock. `slam_toolbox` stays the 
 ### 4. Projecting detections onto the map
 - A detection's floor position comes from the **bottom centre of its pixel box**, with the camera mount (from `robot.yaml`) and a flat-floor assumption. Height is not recovered.
 - The robot pose at the frame's timestamp is `map→odom` ∘ `odom→base_footprint`. Time-stamped detections need chrony sync between the Pi and Nano (ADR 0002).
-- **Association:** gate by class and distance, then the nearest match. Unmatched detections start new tracks; tracks not re-observed after several passes through their view lose confidence.
+- **Association:** all of a frame's detections are assigned to tracks at once (Hungarian algorithm), gated by category, Mahalanobis distance (99 %) and a maximum reach. Each track takes at most one detection per frame. Unmatched detections start new tracks; confirmed rice and movable tracks missed repeatedly while in view are dropped.
+- **Position:** a Kalman filter per track (static object, small random walk). One sighting's uncertainty grows steeply with range, mostly along the line of sight, so close views dominate. The pixel, tilt and heading noise figures are ASSUMED.
+- **Reconciliation** (about once a second): tracks that cannot be told apart and were never seen together are merged. A movable object that vanishes and a new one of the same class that appears within 1.5 m are treated as one, keeping its id and home. Objects reloaded from an earlier run start with raised uncertainty and are retired if looked at and not found. Not done: moving stored objects when SLAM corrects the map.
 - **Lidar confirmation** applies to `fixture` and `semi_static` objects tall enough to be scanned. Bowls and rice are below the scan height and are camera-only.
 
 ### 5. Unknown-object snapshots

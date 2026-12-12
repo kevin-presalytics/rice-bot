@@ -117,11 +117,13 @@ def main():
     ap.add_argument("--backend", default="oracle", choices=["oracle"])
     ap.add_argument("--save", help="directory to keep received frames in, for training")
     ap.add_argument("--save-max-gb", type=float, default=20.0)
+    ap.add_argument("--save-fraction", type=float, default=0.1,
+                    help="chance that a received frame is kept, 0..1")
     ap.add_argument("--delay-ms", type=float, default=0.0, help="emulate network delay")
     ap.add_argument("--drop", type=float, default=0.0, help="emulate loss: fraction of requests dropped")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    store = FrameStore(os.path.expanduser(a.save), int(a.save_max_gb * 1e9)) if a.save else None
+    store = FrameStore(os.path.expanduser(a.save), int(a.save_max_gb * 1e9), a.save_fraction) if a.save else None
     srv = Server((a.host, a.port), make_backend(a.backend), os.environ.get("RICEBOT_VISION_TOKEN"),
                  store, a.delay_ms, a.drop)
     log.info("%s backend on %s:%d, saving to %s", a.backend, a.host, a.port, a.save or "nowhere")

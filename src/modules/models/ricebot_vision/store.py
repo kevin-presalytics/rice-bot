@@ -1,16 +1,23 @@
 """Keep frames for training: <root>/<YYYYMMDD>/<ms>_<seq>.jpg + .json.
 
+Only a random sample is kept (`keep`, the chance for each frame): neighbouring frames are nearly the
+same picture. A picture identical to a recently kept one is never kept again.
 Stops saving at the size cap rather than deleting old data.
 """
+import collections
+import hashlib
 import json
 import os
+import random
 import threading
 import time
 
 
 class FrameStore(object):
-    def __init__(self, root, max_bytes):
-        self.root, self.max_bytes = root, max_bytes
+    def __init__(self, root, max_bytes, keep=1.0, rng=None):
+        self.root, self.max_bytes, self.keep = root, max_bytes, keep
+        self.rng = rng or random.Random()
+        self.recent = collections.deque(maxlen=1000)      # digests of kept pictures
         os.makedirs(root, exist_ok=True)
         self.bytes = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(root) for f in fs)
         self.saved = 0
@@ -28,6 +35,10 @@ class FrameStore(object):
         with self.lock:
             if self.full:
                 return False
+            digest = hashlib.sha1(frame.jpeg).digest()
+            if digest in self.recent or self.rng.random() >= self.keep:
+                return True                               # skipped on purpose
+            self.recent.append(digest)
             now = time.time()
             day = os.path.join(self.root, time.strftime("%Y%m%d", time.localtime(now)))
             os.makedirs(day, exist_ok=True)

@@ -13,4 +13,5 @@ pub mod sched;
 pub mod mapgrid;
 pub mod objects;
 pub mod tracker;
+pub mod history;
 pub mod decide;

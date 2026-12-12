@@ -127,46 +127,6 @@ pub struct Tracker {
     vision_t: f64,
 }
 
-/// Recent robot poses, so a detection is projected from where the robot was when the frame was
-/// captured, not from where it is when the answer arrives (ADR 0011 §4).
-#[derive(Default)]
-pub struct PoseHistory {
-    poses: std::collections::VecDeque<(f64, RobotPose)>,
-}
-
-impl PoseHistory {
-    const SPAN_S: f64 = 10.0;
-    /// A frame stamped this far past the newest pose still uses the newest pose.
-    const AHEAD_S: f64 = 0.2;
-
-    pub fn push(&mut self, t: f64, p: RobotPose) {
-        if self.poses.back().is_some_and(|(last, _)| t < *last) {
-            self.poses.clear(); // the clock restarted
-        }
-        self.poses.push_back((t, p));
-        while self.poses.front().is_some_and(|(old, _)| t - old > Self::SPAN_S) {
-            self.poses.pop_front();
-        }
-    }
-
-    /// The pose at `t`, interpolated; `None` if `t` is outside what is remembered.
-    pub fn at(&self, t: f64) -> Option<RobotPose> {
-        let i = self.poses.partition_point(|(s, _)| *s < t);
-        if i == self.poses.len() {
-            let (s, p) = self.poses.back()?;
-            return (t - s <= Self::AHEAD_S).then_some(*p);
-        }
-        let (t1, b) = self.poses[i];
-        if i == 0 {
-            return (t1 == t).then_some(b);
-        }
-        let (t0, a) = self.poses[i - 1];
-        let f = (t - t0) / (t1 - t0).max(1e-9);
-        let turn = (b.th - a.th).sin().atan2((b.th - a.th).cos());
-        Some(RobotPose { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), th: a.th + f * turn })
-    }
-}
-
 /// Squared Mahalanobis distance above which a sighting is not that track (χ², 2 dof, 99 %).
 const GATE_D2: f64 = 9.21;
 const NEVER: f64 = 1e9;
@@ -516,18 +476,6 @@ mod tests {
 
     fn pkt(dets: Vec<Det>) -> Packet {
         Packet { t: 0.0, w: 1280.0, h: 720.0, dets }
-    }
-
-    #[test]
-    fn a_frame_is_projected_from_the_pose_at_its_capture_time() {
-        let mut h = PoseHistory::default();
-        h.push(1.0, RobotPose { x: 0.0, y: 0.0, th: 3.1 });
-        h.push(2.0, RobotPose { x: 1.0, y: 0.0, th: -3.1 });
-        let p = h.at(1.5).unwrap();
-        assert!((p.x - 0.5).abs() < 1e-9);
-        assert!(p.th.abs() > 3.1, "turns the short way through 180°, got {}", p.th);
-        assert!(h.at(0.5).is_none(), "older than the history");
-        assert!(h.at(2.1).is_some() && h.at(3.0).is_none());
     }
 
     #[test]

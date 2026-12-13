@@ -1,6 +1,6 @@
 # 0013. Connectors and joints
 
-Status: **Proposed** (2026-12-13), revised after the owner's first review. The owner chose option A (plug everything), XT30 for motors and fan, and perfboard carriers (no printed PCBs for now). Open: the central CAN board and the Pi's 5 V feed (see the end). Not Accepted until the owner confirms the final schedule.
+Status: **Proposed** (2026-12-13), revised after the owner's first review. The owner chose option A (plug everything), XT30 for motors and fan, and perfboard carriers (no printed PCBs for now). The owner then chose an off-the-shelf CAN hub and USB-C for the Pi's 5 V. Not Accepted until the owner confirms the final schedule and the hub checks below.
 
 ### Owner decisions so far (2026-12-13)
 
@@ -106,20 +106,27 @@ Our bus already uses the DroneCAN pinout (5 V, CAN_H, CAN_L, GND), so these fit 
 
 **What it does not do.** It does not host the ESP32s or transceivers (I found no off-the-shelf board that does), so each node still has its own carrier board with the ESP32 and SN65HVD230 on sockets. The earlier idea of one big main board stays an option but is no longer needed to remove the daisy-chain connectors.
 
-**Checks before choosing.**
-1. A star is not a line. Stubs from the hub to each node must be short at 500 kbit/s, and the 120 ohm termination goes at the two ends of the longest path, not automatically at the CANable and the vacuum node. Stub length limits are in the DroneCAN hardware recommendations (https://dronecan.github.io/Specification/8._Hardware_design_recommendations); not yet read in detail.
-2. A hub is one more point of failure: if it dies, the whole bus is down (a daisy chain has the same property at a node).
-3. Hub power: whether to use the hub's built-in supply or keep our own 5 V converter feeding the bus.
+**DroneCAN hardware recommendations, as read 2026-12-13** (https://dronecan.github.io/Specification/8._Hardware_design_recommendations):
+- Maximum **stub length 0.3 m** at every listed bit rate; maximum bus length 100 m at 500 kbit/s; sample point 87.5 % recommended.
+- The page **recommends daisy-chaining** with two parallel connectors per device and says T-connectors "should be avoided when possible" (extra failure point, longer stubs). It does not rule out a hub, and does not say how to terminate one. It says nothing about 120 ohm termination or cable impedance.
+- Micro (JST-GH) connector: 5 V, up to 1 A per connector; recommended draw from the bus **500 mA per device**; cable #30 to #26 AWG, twisted pair preferred (flat only in very small, low-EMI builds).
+
+**What this means for the hub choice (the owner chose the hub; these are conditions on it):**
+1. **Every hub-to-node cable must be 0.3 m or shorter,** including the CANable. The hub therefore sits near the middle of the chassis, and the sensor and vacuum nodes must be placed within 0.3 m of it. Check against the CAD layout.
+2. The standard recommends against what a hub is (a T-connector). Accepted trade-off: fewer connectors and a simpler bus, at a short-stub constraint. The daisy chain remains the fallback if the layout cannot meet 0.3 m.
+3. **Termination is not specified for a star.** Proposal to verify on the bench: terminate at the two electrically farthest ends and keep the other stubs unterminated; measure the bus resistance (about 60 ohm between CAN_H and CAN_L with power off) and check the eye on a scope or error counters under load.
+4. **500 mA per node.** The power node with Wi-Fi may exceed it: measure (HV-series test). A node can draw from the logic converter directly instead.
+5. A hub is one more point of failure: if it dies, the whole bus is down.
+6. Hub power: use the hub's built-in supply or keep our own 5 V converter feeding the bus. Needs the hub's input range checked against the 10-14.6 V pack.
 
 ## Open questions for the owner
 
-1. Add an off-the-shelf CAN hub (star topology, one GH connector per node), or keep the daisy chain?
-2. Pi 5 V feed: GPIO pins or USB-C (see below). Recommendation: USB-C.
-3. Crimper purchase: the XT30 needs none (solder cups), JST-XH and JST-GH need their crimpers (the BOM budgets pre-crimped GH cables only).
+1. Which hub (Holybro powered, TBS Lucid, Matek, passive Arbutus), and its power source? Decide after checking the CAD layout for the 0.3 m stub limit.
+2. Crimper purchase: XT30 needs none (solder cups); JST-XH and JST-GH need their crimpers (the BOM budgets pre-crimped GH cables only).
 
 ## GPIO or USB-C for the Pi's power (owner asked)
 
-USB-C is more reliable. It is the Pi's intended input, a polarised connector rated for the 3 A the Pi 4 is specified for, and it seats firmly. The GPIO route uses 0.1 inch header pins and Dupont-style crimps (about 1 A each, from memory, no lock), which can work loose under vibration, are not polarised (a reversed plug on pin 2/4 can destroy the Pi), and bypass the Pi's own input protection. Cost of USB-C: a USB-C plug cable from the converter's output (cut-and-solder pigtail, or a plug-to-bare-wire cable), and a check that the voltage at the Pi stays above its under-voltage limit with the cable's drop (to verify on the bench, HV-series test). Recommendation: **USB-C**, with the converter output on a screw terminal feeding a short cable.
+USB-C is more reliable. It is the Pi's intended input, a polarised connector rated for the 3 A the Pi 4 is specified for, and it seats firmly. The GPIO route uses 0.1 inch header pins and Dupont-style crimps (about 1 A each, from memory, no lock), which can work loose under vibration, are not polarised (a reversed plug on pin 2/4 can destroy the Pi), and bypass the Pi's own input protection. Cost of USB-C: a USB-C plug cable from the converter's output (cut-and-solder pigtail, or a plug-to-bare-wire cable), and a check that the voltage at the Pi stays above its under-voltage limit with the cable's drop (to verify on the bench, HV-series test). **Decided (owner, 2026-12-13): USB-C**, with the converter output on a screw terminal feeding a short cable.
 
 ## Consequences if accepted
 

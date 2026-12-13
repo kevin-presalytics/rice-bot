@@ -1,6 +1,12 @@
 # 0013. Connectors and joints
 
-Status: **Proposed** (2026-12-13): a draft for the owner's design review; nothing here is decided until the owner confirms each choice.
+Status: **Proposed** (2026-12-13), revised after the owner's first review. The owner chose option A (plug everything), XT30 for motors and fan, and perfboard carriers (no printed PCBs for now). Open: the central CAN board and the Pi's 5 V feed (see the end). Not Accepted until the owner confirms the final schedule.
+
+### Owner decisions so far (2026-12-13)
+
+1. **Option A: plug everything.** Every wire between two boards or parts ends in a connector or a socket. Interpretation to confirm: only *components* (resistors, transistors, capacitors) and the wiring between them on a carrier board are soldered, since they are not wires between parts.
+2. **Motors and fan: the most common choice.** Proposed: **XT30** (2-pin, solder cups, no crimper needed), the same family as the battery's XT60. Both motors use the same plug, so left and right can be swapped by mistake: label them and colour the cable.
+3. **Carrier boards: perfboard.** No printed PCBs at this stage.
 
 ## Context
 
@@ -57,10 +63,10 @@ All ratings below are **recalled from the vendors' published series data and mus
 | 3 | Main switch, e-stop, relay | up to 20 A | **crimped quick-connect or ring lug** on the part's tabs, locking | the parts come with tabs. Not Dupont |
 | 4 | Fuse block | per branch | **blade fuse block with screw terminals** | |
 | 5 | Star ground point | sum of returns | **screw-terminal bus bar or a ring-lug stud** | lever nuts are excluded by E1 |
-| 6 | 12 V motor rail to the two DRV8874 | 2.3 A each | **Micro-Fit 2-pin** to the drive node | the DRV8874 VIN has a screw terminal on some carriers: use it if present |
-| 7 | DRV8874 to motor | 2.3 A stall | **Micro-Fit 2-pin or JST-XH 2-pin** (XH if the leads are <= 22 AWG) | the motors are in the swing arm, so this is a flexing cable: strain relief |
+| 6 | 12 V motor rail to the two DRV8874 | 2.3 A each | **XT30** to the drive node | the DRV8874 VIN has a screw terminal on some carriers: use it if present |
+| 7 | DRV8874 to motor | 2.3 A stall | **XT30** (owner: most common choice) | the motors are in the swing arm, so this is a flexing cable: strain relief |
 | 8 | Encoder (A, B, 3V3, GND per motor) | mA | **JST-XH 4-pin** | separate from the motor power connector. If the motor comes with its own 6-pin harness (to verify against the purchased part), use the mating plug instead |
-| 9 | Blower trunk (VAC + GND) | 4.8 A | **XT60 or Micro-Fit 2-pin** | removable with the bin. Decide with CAD |
+| 9 | Blower trunk (VAC + GND) | 4.8 A | **XT30** (owner: most common choice) | removable with the bin |
 | 10 | Blower U/V/W (3-phase) | 4.8 A | **keep the driver board's own connector**; extend with the matching plug | the blower and driver board come as a pair: verify |
 | 11 | Blower PWM, tach, EN | mA | **JST-XH 3-pin** | |
 | 12 | LED floor light | < 1 A | **JST-XH 2-pin** | |
@@ -79,17 +85,40 @@ All ratings below are **recalled from the vendors' published series data and mus
 
 | Option | Verdict |
 |---|---|
-| A. Plug everything (including module-to-carrier signal wiring) | Most serviceable, but dozens of connectors, each a failure point, and needs space the chassis does not have |
-| **B. The rule above: plug at boundaries and for anything serviced; sockets for modules; solder only inside the carrier boards** | **Recommended.** Matches E1 and the CAD fastening rule (serviced joints are removable, the rest is fixed) |
+| **A. Plug everything (owner's choice)** | Most serviceable. Costs dozens of connectors (each one a possible failure point) and space; the central board below is the way to reduce the count |
+| B. The rule above: plug at boundaries and for anything serviced; sockets for modules; solder only inside the carrier boards | Was the recommendation; the owner went further to A |
 | C. Solder everything, plug only the battery and the bus | Cheapest and smallest, but no way to swap a motor, the fan or a sensor without a soldering iron; flexing cables break at solder joints |
+
+## Central CAN board (owner asked 2026-12-13)
+
+Today each of the four nodes is a separate ESP32 + SN65HVD230 pair placed near its loads, joined by a JST-GH daisy chain: 4 bus cables and 8 bus connectors (an IN and an OUT on each node), plus a 5 V and ground tap on each node.
+
+**Idea:** put the four ESP32 sockets, four transceivers, the 5 V logic input and the bus termination on one perfboard ("main board"). The CAN bus becomes copper on that board. Loads connect with the connectors in the schedule, brought to the board edge.
+
+| | Separate nodes (today) | Central main board |
+|---|---|---|
+| Bus connectors | 8 JST-GH + 4 cables | 0 on the bus. One JST-GH to the CANable |
+| Termination, 5 V, ground | touched on 4 boards, 120 ohm removed on 2 | once, on one board |
+| Servicing | swap a node, re-plug 2 bus cables | swap a module in its socket; one board to unscrew |
+| Load wiring | short, each node beside its loads | longer: every load cable runs to one place |
+| Noise | motor and fan current stay near their own node | motor and fan cables run beside logic and the IMU's SPI lines |
+| Failure | one node dies: the others keep talking | one board hit by a short or a spill: everything is lost |
+| Build effort | four small perfboards | one large perfboard, harder to hand-wire |
+| Fits ADR 0006 and firmware | yes | yes (each MCU is still its own CAN node, so firmware is unchanged) |
+
+**Recommendation:** use a central board for the **three DevKit nodes (drive, sensor, power) and the vacuum SuperMini if the CAD layout allows**, with the bus on the board. Keep the *IMU breakout off the board*, rigid on its own mount near the centre of rotation, connected by a short cable. Keep the motor drivers (DRV8874) as sockets on the same board only if the XT30 motor cables are short; otherwise put them beside the motors. This removes the whole bus daisy chain and makes the board the single place for termination, 5 V and ground.
+
+**Not yet checked:** whether the four DevKits (about 51 x 25 mm each, to verify) plus sockets and connectors fit a perfboard that fits the single-level CAD, and how long the cables to the front sensors and the rear fan become. That needs the CAD layout; I have not looked.
 
 ## Open questions for the owner
 
-1. Option B (recommended), A, or C?
-2. Motor and fan: Micro-Fit (more current, bulky) or XT60 (the trunk) or XH (small)? This depends on the motor lead gauge and CAD space.
-3. Carrier boards: custom perfboard, a printed PCB, or screw-terminal shield boards? A PCB fixes row 13 and 21 and removes hand-wiring errors, at a cost.
-4. Pi 5 V feed: GPIO pins 2/4 carry 5 A in the current diagram. This is a known weak path (no polyfuse). Use a USB-C feed instead?
-5. Crimper purchase (Micro-Fit, XH, GH): the BOM currently budgets only an XT60 crimp and pre-crimped GH cables.
+1. Central main board as recommended (needs a CAD fit check), or keep four separate nodes?
+2. Pi 5 V feed: GPIO pins or USB-C (see below). Recommendation: USB-C.
+3. Crimper purchase: the XT30 needs none (solder cups), JST-XH and JST-GH need their crimpers (the BOM budgets pre-crimped GH cables only).
+
+## GPIO or USB-C for the Pi's power (owner asked)
+
+USB-C is more reliable. It is the Pi's intended input, a polarised connector rated for the 3 A the Pi 4 is specified for, and it seats firmly. The GPIO route uses 0.1 inch header pins and Dupont-style crimps (about 1 A each, from memory, no lock), which can work loose under vibration, are not polarised (a reversed plug on pin 2/4 can destroy the Pi), and bypass the Pi's own input protection. Cost of USB-C: a USB-C plug cable from the converter's output (cut-and-solder pigtail, or a plug-to-bare-wire cable), and a check that the voltage at the Pi stays above its under-voltage limit with the cable's drop (to verify on the bench, HV-series test). Recommendation: **USB-C**, with the converter output on a screw terminal feeding a short cable.
 
 ## Consequences if accepted
 

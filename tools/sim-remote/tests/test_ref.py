@@ -41,7 +41,7 @@ def setup(tmp_path):
     (repo / ".env").write_text("ROS_BASE=ros:jazzy\nRICEBOT_SIM_TOKEN=secret\n")
     docker = tmp_path / "docker"
     exe(docker, f'echo "$COMPOSE_PROJECT_NAME $*" >> {tmp_path}/docker.log\n'
-                '[[ $2 == logs ]] && echo "Running /target/release/$3"\n[[ $2 == ps ]] && echo id\nexit 0\n')
+                '[[ $2 == logs ]] && printf "\\033[1m\\033[92m     Running\\033[0m /target/release/%s\\n" $3\n[[ $2 == ps ]] && echo id\nexit 0\n')
     m = RunManager(repo / "run" / "artifacts", repo / "scripts" / "sim.sh", repo, docker=str(docker))
     return tmp_path, origin, repo, m
 
@@ -120,7 +120,7 @@ def test_a_node_that_crashes_while_building_is_started_once_more(setup, crashes,
 if [[ $2 == up && $4 == power-node ]]; then echo x >> retries; fi
 started=$(cat retries 2>/dev/null | wc -l)
 if [[ $2 == logs ]]; then
-  [[ $3 == power-node && $started -lt {crashes} ]] || echo "Running /target/release/$3"
+  [[ $3 == power-node && $started -lt {crashes} ]] || printf '\\033[1m\\033[92m     Running\\033[0m `/home/dev/target/release/%s`\\n' $3
 fi
 [[ $2 == ps ]] && ! [[ $6 == power-node && $started -lt {crashes} ]] && echo id
 exit 0

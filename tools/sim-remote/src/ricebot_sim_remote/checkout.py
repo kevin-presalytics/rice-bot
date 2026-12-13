@@ -23,6 +23,9 @@ IMAGE_INPUTS = ("compose.yaml", "src/modules/ros/Dockerfile", "src/modules/ros/r
                 "src/modules/firmware/Dockerfile", "src/modules/firmware/rust-toolchain.toml",
                 "src/modules/models/Dockerfile")
 
+# cargo colours its output, even into a log: a code sits between "Running" and the space after it.
+_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+
 Step = Callable[..., str]   # step(argv, cwd, env=None) -> output; raises on a non-zero exit or cancel
 
 
@@ -86,7 +89,7 @@ def containers(step: Step, docker: str, repo: Path, root: Path, project: str, st
     end = time.time() + node_timeout
     for node in NODES:
         retried = False
-        while not re.search(rf"Running .*{node}", step([docker, "compose", "logs", node], root, env)):
+        while not re.search(rf"Running .*{node}", _COLOUR.sub("", step([docker, "compose", "logs", node], root, env))):
             if not step([docker, "compose", "ps", "--status", "running", "-q", node], root, env).strip():
                 if retried:
                     raise RuntimeError(f"{node} exited while building: see `docker compose -p {project} logs {node}`")

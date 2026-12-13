@@ -12,6 +12,7 @@ Environment (server side):
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import os
 import shutil
@@ -44,9 +45,13 @@ mcp = FastMCP(
     "ricebot-sim",
     instructions=(
         "Runs Rice-Bot simulations (Gazebo + ROS 2 + firmware sims on vcan0) on a remote GPU machine, one at a time. "
-        "Workflow: submit_run -> poll get_run until status is not queued/running -> get_results, then dig into "
+        "Workflow: submit_run -> wait_run until your runs have finished -> get_results, then dig into "
         "the recordings with bag_info / bag_topic and can_summary / can_signal. Runs can take many minutes: "
-        "poll sparingly, never in a tight loop."),
+        "Several runs may be submitted at once (they are queued, also across runner restarts). To wait, call "
+        "wait_run, which blocks until one of your runs finishes; do not poll get_run in a loop.\n"
+        "TESTING YOUR OWN CHANGES: the runner only sees code on GitHub. Commit your worktree's branch, push it "
+        "(git push -u origin <branch>), then submit_run with ref=<branch>, and check that the run's `commit` is "
+        "the one you pushed. Without ref you are testing whatever is checked out on the sim machine, not your work."),
     host=HOST, port=PORT, transport_security=_security)
 
 _mgr: Optional[RunManager] = None
@@ -55,7 +60,7 @@ _mgr: Optional[RunManager] = None
 def mgr() -> RunManager:
     global _mgr
     if _mgr is None:
-        _mgr = RunManager()
+        _mgr = RunManager(docker="docker")
     return _mgr
 
 
@@ -91,8 +96,27 @@ def runner_info() -> dict:
 @mcp.tool()
 def submit_run(config: RunConfig = RunConfig()) -> dict:
     """Queue a simulation run (rosbag + CAN log are always recorded). Returns immediately with a run id.
-    Runs execute one at a time, in order. Typical: variant, rtf (e.g. 10 with lockstep_ms 100), soc, timeout_s, label."""
+    Runs execute one at a time, in order. Typical: variant, rtf (e.g. 10 with lockstep_ms 100), soc, timeout_s, label.
+    To test your changes, first COMMIT AND PUSH your branch, then pass it as `ref`; unpushed work is not tested."""
     return mgr().submit(config)
+
+
+@mcp.tool()
+async def wait_run(run_ids: list[str], timeout_s: int = 240) -> dict:
+    """Block until at least one of these runs has finished, or timeout_s (at most 280) passes. Returns
+    `finished` (their status) and `pending` (ids still queued or running): call again with `pending`."""
+    end = asyncio.get_running_loop().time() + max(0, min(timeout_s, 280))
+    while True:
+        done, pending = mgr().split_finished(run_ids[:50])
+        if done or not pending or asyncio.get_running_loop().time() >= end:
+            return {"finished": done, "pending": pending}
+        await asyncio.sleep(1)
+
+
+@mcp.tool()
+def queue_status() -> dict:
+    """The run in progress and those waiting, in order (they may belong to other callers)."""
+    return mgr().queue()
 
 
 @mcp.tool()

@@ -59,3 +59,15 @@ def test_restart_marks_orphans(tmp_path, fake_sim):
     m._save(rid, id=rid, status="running")
     m2 = RunManager(tmp_path / "art", fake_sim, tmp_path)
     assert m2.describe(rid)["status"] == "error"
+
+
+def test_queued_runs_survive_a_restart(tmp_path, fake_sim):
+    art = tmp_path / "art"
+    art.mkdir()
+    rid = "20260101-000000-abcd"
+    (art / rid).mkdir()
+    (art / rid / "meta.json").write_text(
+        '{"id": "%s", "status": "queued", "submitted": 1, "args": ["--record", "%s"], "config": {"timeout_s": 60}}'
+        % (rid, rid))
+    m = RunManager(art, fake_sim, tmp_path)
+    assert wait(m, rid, {"succeeded", "failed", "error"})["status"] == "succeeded"

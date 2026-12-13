@@ -47,15 +47,15 @@ def piece(name, ylo, yhi, inner):
         bosses = [("bumper_seam_y + bseam_boss_dy", "splice_z")]
     s = sketch(b, "SpliceBossSketch", pS); circles(s, bosses, "boss_dia")
     pad(b, "SpliceBoss", s, E("splice_boss_len + 0.5"))
-    s = sketch(b, "SpliceInsertSketch", pS); circles(s, bosses, "insert_dia")
-    pocket(b, "SpliceInsert", s, E("insert_len"), reversed=True)
+    s = sketch(b, "SpliceInsertSketch", pS); circles(s, bosses, "st_m3_pilot")      # PT screws (fastening rule: not an often-opened joint)
+    pocket(b, "SpliceInsert", s, E("st_m3_hole"), reversed=True)
     doc.recompute()
     return b
 bl = piece("Bumper_L", "0", "bumper_seam_y", True)
 blo = piece("Bumper_LO", "bumper_seam_y", "turn_radius + 5", False)
 br = mirror_y(bl, "Bumper_R", grp_u); bro = mirror_y(blo, "Bumper_RO", grp_u)
 def splice(name, ys, pts):
-    b = body(name, grp_u, "Printed PETG splice plate behind the skin (2 M3 into the pieces' inserts)")
+    b = body(name, grp_u, "Printed PETG splice plate behind the skin (2 M3 PT screws into the pieces' pilot holes)")
     pS = datum(b, "SpliceBack", "YZ_Plane", E("%s - splice_boss_len - splice_t" % SKIN_IN))
     s = sketch(b, "SplicePlateSketch", pS); rect_r(s, ys[0], ys[1], "splice_z - 8", "splice_z + 8")
     pad(b, "SplicePlate", s, E("splice_t"))

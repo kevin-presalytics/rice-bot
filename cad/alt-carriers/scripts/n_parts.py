@@ -57,7 +57,7 @@ def hatch():
 
 def estop():
     b = new_body("EStopPanel", "Printed_Power", "Printed PETG e-stop panel: 22 mm e-stop through the 22.3 hole, head recessed in the left-wall window; "
-                 "two feet with M3 inserts (screws from below the base plate)")
+                 "two feet with M3 thread-forming pilots (PT screws from below the base plate)")
     pl = datum(b, "PanelFront", "XZ_Plane", E("-estop_panel_y"))
     s = sketch(b, "PanelSketch", pl)
     rect_r(s, "estop_x - estop_head_L / 2 - 2", "estop_x + estop_head_L / 2 + 2", "plate_top_z", "top_plate_bot - 0.5")
@@ -67,7 +67,7 @@ def estop():
     FEET = [("estop_x - estop_foot_dx", "estop_panel_y - estop_panel_t - 4"), ("estop_x + estop_foot_dx", "estop_panel_y - estop_panel_t - 4")]
     feat_pad(b, "Feet", "plate_top_z", "insert_len + insert_floor", rects(
         *[(x + " - boss_dia / 2", x + " + boss_dia / 2", "estop_panel_y - estop_panel_t - 8", "estop_panel_y - estop_panel_t + 0.5") for x, _ in FEET]))
-    feat_pocket(b, "FootInserts", "plate_top_z", "insert_len", circles_at(FEET, "insert_dia"), reversed=True)
+    feat_pocket(b, "FootPilots", "plate_top_z", "st_m3_hole", circles_at(FEET, "st_m3_pilot"), reversed=True)   # PT screws M3 x 10 from below (fastening rule)
     return finish(b)
 
 def strap(name, along_x, cx, cy, pts):

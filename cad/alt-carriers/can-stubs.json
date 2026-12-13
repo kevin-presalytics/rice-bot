@@ -1,0 +1,47 @@
+[
+ {
+  "port": "CanHub_Port1",
+  "to": "CarrierLower_GH41",
+  "what": "stack lower carrier, drive node",
+  "straight": 175.4,
+  "manhattan": 259.4,
+  "cable": 279.4,
+  "ok": true
+ },
+ {
+  "port": "CanHub_Port2",
+  "to": "CarrierLower_GH42",
+  "what": "stack lower carrier, sensor node",
+  "straight": 174.5,
+  "manhattan": 259.3,
+  "cable": 279.3,
+  "ok": true
+ },
+ {
+  "port": "CanHub_Port3",
+  "to": "CarrierUpper_GH41",
+  "what": "stack upper carrier, power node",
+  "straight": 186.9,
+  "manhattan": 273.0,
+  "cable": 293.0,
+  "ok": true
+ },
+ {
+  "port": "CanHub_Port4",
+  "to": "CarrierVac_GH41",
+  "what": "vacuum carrier, vacuum node",
+  "straight": 51.7,
+  "manhattan": 84.5,
+  "cable": 104.5,
+  "ok": true
+ },
+ {
+  "port": "CanHub_Port5",
+  "to": "CANableTerminalAccess",
+  "what": "CANable 2 screw terminal (Pi side)",
+  "straight": 182.3,
+  "manhattan": 241.1,
+  "cable": 261.1,
+  "ok": true
+ }
+]

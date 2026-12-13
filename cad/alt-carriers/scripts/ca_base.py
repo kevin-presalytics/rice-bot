@@ -66,7 +66,7 @@ def build(piece):
     if cst:
         if cut_overlap(t, sp): feat_pad(b, "CasterIslands", "plate_top_z - cb_tail_gap", "cb_tail_gap", circles_at(cst, "m2_standoff_dia"))
         else: feat_pad(b, "CasterBosses", "plate_top_z", "insert_floor", circles_at(cst, "m2_standoff_dia"))
-        feat_pocket(b, "CasterInserts", "base_z", "m2_insert_len", circles_at(cst, "caster_insert_dia"), reversed=True)
+        feat_pocket(b, "CasterPilots", "base_z", "st_m2_hole", circles_at(cst, "st_m2_pilot"), reversed=True)   # PT screws from below (fastening rule: not an often-opened joint)
     sb = pts_on(t, STK, 4.0)
     if sb:
         feat_pad(b, "StackIslands", "plate_top_z - cb_tail_gap", "cb_tail_gap", circles_at(sb, 8))

@@ -112,6 +112,7 @@ st.append(("nozzle chamber (rising)", (22.4 - 2 * W_) * P("nozzle_width"), "cham
 st.append(("low duct under the lidar", hole_area(nd, V(1, 0, 0), V(-5, 0, 35)), "slice X -5"))
 st.append(("riser (vertical)", hole_area(rd, V(0, 0, 1), V((P("duct_b_x0") + P("duct_a_x0")) / 2, 0, 55)), "slice Z 55"))
 st.append(("flat duct over the battery", hole_area(rd, V(1, 0, 0), V(-100, 0, (P("duct_c_bot") + P("top_plate_bot")) / 2)), "slice X -100"))
+st.append(("bin inlet window (duct C end)", hole_area(bn, V(1, 0, 0), V(P("bin_x0_sl") - 1.2, (P("bin_y0_sl") + P("bin_wall") + P("duct_c_y1") - P("wall")) / 2, (P("duct_c_bot") + P("top_plate_bot")) / 2)), "slice X just behind the bin front wall (carriers variant: the window is limited to y %.1f..%.1f by the bin front edge and the hung vacuum carrier)" % (P("bin_y0_sl") + P("bin_wall"), P("duct_c_y1") - P("wall"))))
 st.append(("filter window (bin lobe wall)", (P("bin_lobe_y1") - 2 * P("bin_wall") - P("bin_y1_sl") - P("bin_wall")) * (P("filter_win_z1") - P("filter_win_z0")), "window rectangle"))
 st.append(("fan outlet / exhaust", P("fan_outlet_W") * P("fan_outlet_H"), "WS7040 outlet (fan's own)"))
 mins = [(a, n) for n, a, _ in st if a and n not in ("nozzle slot (inlet)", "fan outlet / exhaust")]
@@ -148,65 +149,72 @@ def check_holes(board, body, hole_d, insert_d, z_face, holes=None):
     # standoff face height: top (base) or bottom (hanging) of the material around the insert = board face
     MNT.append((board, body, len(hs), "posts + PT pilots %.1f" % insert_d if body != "LidarCup" else "clearance %.1f" % insert_d, "OK" if not bad and hs else ("no holes found" if not hs else "; ".join(bad))))
     return not bad and hs
+TILES = ("RR", "RC", "RL", "FR", "FC", "FL")
+def cyls(prefix): return [c for t_ in TILES for c in vcyl(doc.getObject(prefix + t_).Shape, 4.5)]
+def check_holes_u(board, prefix, hole_d, pilot_d, holes=None):
+    """like check_holes, but the mount is the union of the six tiles of a plate (prefix BasePlate_ / TopPlate_)"""
+    bs = doc.getObject(board).Shape
+    hs = holes if holes is not None else board_holes(bs, hole_d[0], hole_d[1])
+    cyl = [c for c in cyls(prefix) if abs(c[2] - pilot_d) < 0.01]
+    bad = ["no hole of %.2f at (%.1f, %.1f)" % (pilot_d, hx, hy) for hx, hy in hs if not [c for c in cyl if math.hypot(c[0] - hx, c[1] - hy) <= 0.1]]
+    MNT.append((board, prefix + "*", len(hs), "posts + PT pilots %.1f" % pilot_d if "Cup" not in prefix else "clearance %.1f" % pilot_d, "OK" if not bad and hs else ("no holes found" if not hs else "; ".join(bad))))
+    return not bad and bool(hs)
 ok_m = True
-ok_m &= bool(check_holes("RaspberryPi4B", "TopPlate_FR", (2.6, 2.8), P("st_m25_pilot"), None))
+ok_m &= check_holes_u("RaspberryPi4B", "TopPlate_", (2.6, 2.8), P("st_m25_pilot"))
 nano_h = [(P("nano_org_x") + dx, P("nano_org_y") - dy) for dx in (0, P("nano_hole_dy")) for dy in (0, P("nano_hole_dx"))]
-ok_m &= bool(check_holes("JetsonNano", "BasePlate_FR", None, P("st_m25_pilot"), None, nano_h))
+ok_m &= check_holes_u("JetsonNano", "BasePlate_", None, P("st_m25_pilot"), nano_h)
 for bd in ("D36V50F5_A", "D36V50F5_B", "D36V28F5"):
-    ok_m &= bool(check_holes(bd, "TopPlate_FL", (2.1, 2.3), P("st_m2_pilot"), None))
+    ok_m &= check_holes_u(bd, "TopPlate_", (2.1, 2.3), P("st_m2_pilot"))
 cst = [(P("caster_x"), s * P("caster_hole_pitch") / 2) for s in (1, -1)]
-for s_, body in ((1, "BasePlate_RL"), (-1, "BasePlate_RR")):
-    ok_m &= bool(check_holes("Caster", body, None, P("st_m2_pilot"), None, [h for h in cst if h[1] * s_ > 0]))
+ok_m &= check_holes_u("Caster", "BasePlate_", None, P("st_m2_pilot"), cst)
+cvh = [(P("cv_x0") + a, P("cv_y0") + b) for a in (3.5, 65.5) for b in (3.5, 47.5)]
+ok_m &= check_holes_u("CarrierVac_Board", "TopPlate_", None, P("st_m2_pilot"), cvh)
+stk = [(P("stk_x0") - v, P("stk_y0") + u) for u in (3, 108) for v in (-37.5, 37.5)]
+ok_m &= check_holes_u("CarrierLower_Board", "BasePlate_", None, P("st_m2_pilot"), stk)
+ok_m &= check_holes_u("CanHub", "BasePlate_", None, P("st_m2_pilot"), [(P("hub_x") + s * 16.5, P("hub_y")) for s in (1, -1)])
 lh = [(P("lidar_x") + a * P("lidar_hole_sq") / 2, b * P("lidar_hole_sq") / 2) for a in (1, -1) for b in (1, -1)]
 ok_m &= bool(check_holes("Lidar_C1", "LidarCup", None, P("lidar_screw_clear") if doc.Params.getCellFromAlias("lidar_screw_clear") else 2.9, None, lh))
-# cradles: probe from the board centre outward at mid wall height
+# cradles: probe from the board centre outward at mid wall height. The body is the tile whose bounding box holds the board centre.
 def gap(body_shape, c, d, half, z):
-    e = Part.makeLine(c + d * (half - 0.2), c + d * (half + 6)); e.translate(V(0, 0, 0))
+    e = Part.makeLine(c + d * (half - 0.2), c + d * (half + 6))
     cm = body_shape.common(e)
     if not cm.Edges: return None
     return min((v.Point - c).dot(d) for ed in cm.Edges for v in ed.Vertexes) - half
-CR = {"DriveNode_ESP32C6": "BasePlate_FR", "PowerNode_ESP32C6": "BasePlate_FR", "DriveNode_SN65HVD230": "BasePlate_FR",
-      "PowerNode_SN65HVD230": "BasePlate_FR", "Relay_Socket": "BasePlate_RR", "FuseBlock": "BasePlate_FL", "Charger25Click": "BasePlate_RR",
-      "IMU_ICM42688": "TopPlate_FL", "INA226": "TopPlate_FR", "SensorNode_SN65HVD230": "TopPlate_FL", "VacuumNode_SN65HVD230": "TopPlate_FL",
-      "VacuumNode_ESP32C6mini": "TopPlate_FL", "QiReceiverBoard": "TopPlate_RR", "SensorNode_ESP32C6": "TopPlate_FL", "WS7040_Driver": "TopPlate_RR",
-      "DRV8874_L": "TopPlate_FL", "DRV8874_R": "TopPlate_FR", "CANable2": "BasePlate_FR", "LidarUSBAdapter": "BasePlate_FR"}
+def tile_of(prefix, bb):
+    for t_ in TILES:
+        o = doc.getObject(prefix + t_); b = o.Shape.BoundBox
+        if b.XMin - 0.5 <= bb.Center.x <= b.XMax + 0.5 and b.YMin - 0.5 <= bb.Center.y <= b.YMax + 0.5: return o
+CR = {"Relay_Socket": "BasePlate_", "FuseBlock": "BasePlate_", "IMU_ICM42688": "TopPlate_", "INA226": "TopPlate_", "QiReceiverBoard": "TopPlate_",
+      "WS7040_Driver": "TopPlate_", "DRV8874_L": "TopPlate_", "DRV8874_R": "TopPlate_", "Charger25Click": "TopPlate_", "CANable2": "TopPlate_", "LidarUSBAdapter": "BasePlate_"}
 fc = P("fit_clear")
-for bd, body in CR.items():
-    bb = doc.getObject(bd).Shape.BoundBox; bs = doc.getObject(body).Shape
-    hanging = body.startswith("TopPlate")
-    z = (bb.ZMax + P("top_plate_bot")) / 2 if hanging else bb.ZMin + P("cradle_h") / 2
-    if bd in ("CANable2", "LidarUSBAdapter"): z = P("plate_top_z") + P("chan_h") / 2
-    if hanging: z = bb.ZMax - 0.5
+for bd, pre in CR.items():
+    bb = doc.getObject(bd).Shape.BoundBox; body = tile_of(pre, bb); bs = body.Shape
+    hanging = pre.startswith("TopPlate")
+    z = bb.ZMax - 0.5 if hanging else bb.ZMin + P("cradle_h") / 2
+    if bd == "LidarUSBAdapter": z = P("plate_top_z") + P("chan_h") / 2
+    if bd == "CANable2": z = bb.ZMax - 4
     c = V(bb.Center.x, bb.Center.y, z)
     dirs = {"+X": (V(1, 0, 0), bb.XLength / 2), "-X": (V(-1, 0, 0), bb.XLength / 2), "+Y": (V(0, 1, 0), bb.YLength / 2), "-Y": (V(0, -1, 0), bb.YLength / 2)}
-    if bd == "CANable2": dirs = {k: v for k, v in dirs.items() if "Y" in k}
+    if bd == "CANable2": dirs = {k: v for k, v in dirs.items() if "X" in k}            # rails on the two broad faces, ends open
     if bd == "LidarUSBAdapter": dirs = {k: v for k, v in dirs.items() if "X" in k}
     g = {k: gap(bs, c, d, h, z) for k, (d, h) in dirs.items()}
     bad = [k for k, v in g.items() if v is None or abs(v - fc) > 0.05]
     ok_m &= not bad
-    MNT.append((bd, body, len(g), "cradle / channel, probes at Z %.1f" % z, "OK (gaps %s)" % ", ".join("%s %.2f" % (k, v) for k, v in g.items()) if not bad else
+    MNT.append((bd, body.Name, len(g), "cradle / rails, probes at Z %.1f" % z, "OK (gaps %s)" % ", ".join("%s %.2f" % (k, v) for k, v in g.items()) if not bad else
                 "gaps %s" % ", ".join("%s %s" % (k, "none" if v is None else "%.2f" % v) for k, v in g.items())))
-# 2026-12-02 fastening rule 3: hole-less boards are retained by snap lips / clips at both ends of the long axis.
-# Probe a vertical line inside each end (clip_over / 2 from the edge) just outside the envelope in Z: above the board for
-# base-plate cradles, below it for the hanging cradles. VacCAN / SensorCAN stay foam-taped (owner decision pending);
-# relay and fuse block keep locating cradles (products not chosen, normally screwed by their own holes).
-SNAPS = {"DriveNode_ESP32C6": ("x", 1), "PowerNode_ESP32C6": ("x", 1), "DriveNode_SN65HVD230": ("x", 1), "PowerNode_SN65HVD230": ("x", 1),
-         "Charger25Click": ("y", 1), "IMU_ICM42688": ("x", -1), "INA226": ("x", -1), "VacuumNode_ESP32C6mini": ("x", -1),
-         "QiReceiverBoard": ("x", -1), "SensorNode_ESP32C6": ("y", -1), "WS7040_Driver": ("x", -1), "DRV8874_L": ("x", -1), "DRV8874_R": ("x", -1)}
+# snap lips at both ends of the long axis of every hole-less hanging board (fastening rule 3)
+SNAPS = {"IMU_ICM42688": ("x", -1), "INA226": ("x", -1), "QiReceiverBoard": ("x", -1), "WS7040_Driver": ("x", -1), "DRV8874_L": ("x", -1), "DRV8874_R": ("x", -1), "Charger25Click": ("y", -1)}
 for bd, (ax, up) in SNAPS.items():
-    bb = doc.getObject(bd).Shape.BoundBox; bs = doc.getObject(CR[bd]).Shape; hits = []
+    bb = doc.getObject(bd).Shape.BoundBox; bs = tile_of("TopPlate_", bb).Shape; hits = []
     for sgn in (1, -1):
         x = bb.Center.x + (sgn * (bb.XLength / 2 - P("clip_over") / 2) if ax == "x" else 0)
         y = bb.Center.y + (sgn * (bb.YLength / 2 - P("clip_over") / 2) if ax == "y" else 0)
-        zb = bb.ZMin if not bd.startswith("DRV") else P("drv_%s_z" % bd[-1].lower()) - P("drv_pcb_t")   # DRV: lip at the PCB face
-        z0, z1 = (bb.ZMax + 0.05, bb.ZMax + P("fit_clear") + P("clip_t") + 0.5) if up > 0 else (zb - P("clip_t") - 0.5, zb - 0.05)
-        hits.append(bool(bs.common(Part.makeLine(V(x, y, z0), V(x, y, z1))).Edges))
+        zb = bb.ZMin if not bd.startswith("DRV") else P("drv_%s_z" % bd[-1].lower()) - P("drv_pcb_t")
+        hits.append(bool(bs.common(Part.makeLine(V(x, y, zb - P("clip_t") - 0.5), V(x, y, zb - 0.05))).Edges))
     ok_m &= all(hits)
-    MNT.append((bd, CR[bd], 2, "snap retention: lips %s both %s ends" % ("over" if up > 0 else "under", ax.upper()), "OK" if all(hits) else "missing lip %s" % hits))
-for bd in ("VacuumNode_SN65HVD230", "SensorNode_SN65HVD230"):
-    MNT.append((bd, CR[bd], 0, "locating frame + foam tape", "exception kept (owner decision pending)"))
+    MNT.append((bd, "TopPlate_*", 2, "snap retention: lips under both %s ends" % ax.upper(), "OK" if all(hits) else "missing lip %s" % hits))
 for bd in ("Relay_Socket", "FuseBlock"):
-    MNT.append((bd, CR[bd], 0, "locating cradle", "product not chosen: use its own screw holes (PT pilots) when chosen"))
+    MNT.append((bd, "BasePlate_*", 0, "locating cradle", "product not chosen: use its own screw holes (PT pilots) when chosen"))
 res("Board mounts", ok_m, "%d boards checked (holes: XY 0.1; cradles: fit_clear %.2f +-0.05)" % (len(MNT), fc))
 
 # 7 bed fit (print orientation recorded by s_print_props.py)

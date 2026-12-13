@@ -10,8 +10,9 @@ CHOICE = {"NozzleDuct": ("-Y", "on its side: duct profile in the bed plane"), "R
           "LidarCup": ("up", "floor on the bed; the ears' webs are short overhangs"), "BinHatch": ("flip", "top face on the bed, seal rim up"),
           "EStopPanel": ("+Y", "front face on the bed, feet up"), "Bumper_L": ("+X", "front face on the bed"), "Bumper_R": ("+X", "front face on the bed"),
           "BumperSplice": ("+X", "flat")}
-for p in ("BasePlate_FL", "BasePlate_FR", "BasePlate_RL", "BasePlate_RR"): CHOICE[p] = ("up", "flat, wall and pillars up")
-for p in ("TopPlate_FL", "TopPlate_FR", "TopPlate_RL", "TopPlate_RR"): CHOICE[p] = ("flip", "top face on the bed, hanging mounts up")
+for t_ in ("RR", "RC", "RL", "FR", "FC", "FL"):
+    CHOICE["BasePlate_" + t_] = ("up", "flat, wall and pillars up"); CHOICE["TopPlate_" + t_] = ("flip", "top face on the bed, hanging mounts up")
+for p in ("Bumper_LO", "Bumper_RO", "BumperSplice_L", "BumperSplice_R"): CHOICE[p] = ("+X", "front face on the bed" if "Splice" not in p else "flat")
 for o in printed_parts():
     if o.Name.startswith("SeamStrap"): CHOICE[o.Name] = ("up", "flat, insert openings up")
 missing = []

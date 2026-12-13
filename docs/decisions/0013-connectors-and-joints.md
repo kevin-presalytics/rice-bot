@@ -157,6 +157,20 @@ Same assumptions as above (1.8x packing, 8.5 mm sockets, 3 mm edge). Off-carrier
 
 Reading: merging and moving modules off saves 10-24 % against S0, but every scenario is still **2.2-2.9x the bare-board area in the CAD, and all stay about 22 mm tall** (the DevKit on its socket sets the height, not the layout). S2 is the smallest: it drops the hub and its connectors (the bus is copper on the board) and the largest-area modules. It also gives up the owner's hub decision and is one 148 x 107 mm board, which is the hardest to hand-wire and to fit in the body. None of the scenarios removes the height problem.
 
+### Layout search with the carriers (2026-12-13)
+
+`search_carriers.py` (branch `no-nano-variant`, `cad/scripts/layout-search/`) keeps the Nano, replaces the small node boards with scenario S1 carriers (drive+sensor carrier with the power carrier stacked above it as one solid 111 x 81 x 44.2 mm column, a 69 x 51 x 22.1 mm vacuum carrier, a 40 x 30 x 10 mm CAN hub kept within 200 mm of both carriers and the CANable), and grows R by 10 mm from 218 until every box fits. Single seed, six tries per radius, each radius warm-started from the last. Same limits as the original search: axis-aligned boxes, no walls, ducts or cable runs.
+
+| R | Width | Result |
+|---|---|---|
+| 218 | 436 mm | no fit (energy 922; stack, Nano, bin, train, fan all in conflict) |
+| 228 | 456 mm | no fit (274) |
+| 238 | 476 mm | no fit (200; stack, Nano, caster) |
+| 248 | 496 mm | no fit (17; stack, Nano, caster, close) |
+| **258** | **516 mm** | **fits** |
+
+So the carriers cost about **40 mm of radius (80 mm of width)**. R 248 missed narrowly and might fit with more tries or another seed, so 258 is an upper bound from this procedure, not a minimum. Carrier sizes use the assumed figures in `carrier_sizing.py`.
+
 ## GPIO or USB-C for the Pi's power (owner asked)
 
 USB-C is more reliable. It is the Pi's intended input, a polarised connector rated for the 3 A the Pi 4 is specified for, and it seats firmly. The GPIO route uses 0.1 inch header pins and Dupont-style crimps (about 1 A each, from memory, no lock), which can work loose under vibration, are not polarised (a reversed plug on pin 2/4 can destroy the Pi), and bypass the Pi's own input protection. Cost of USB-C: a USB-C plug cable from the converter's output (cut-and-solder pigtail, or a plug-to-bare-wire cable), and a check that the voltage at the Pi stays above its under-voltage limit with the cable's drop (to verify on the bench, HV-series test). **Decided (owner, 2026-12-13): USB-C**, with the converter output on a screw terminal feeding a short cable.

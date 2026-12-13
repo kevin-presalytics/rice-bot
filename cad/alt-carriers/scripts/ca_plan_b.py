@@ -138,9 +138,10 @@ for _ in range(6):
 print("posts", len(posts), [(round(x, 1), round(y, 1)) for x, y in posts], "largest distance of the plate from a support", round(gap, 1))
 # straps
 CUTS = [tuple(b) for b in d["cuts"]]; PADB = BI + CUTS
+PLACED = []
 def ok(bx, m=1.0):
     g = (bx[0] - m, bx[1] + m, bx[2] - m, bx[3] + m)
-    return not any(g[0] < b[1] and g[1] > b[0] and g[2] < b[3] and g[3] > b[2] for b in PADB)
+    return not any(g[0] < b[1] and g[1] > b[0] and g[2] < b[3] and g[3] > b[2] for b in PADB + PLACED)
 def lay(ax, c, lo, hi):
     cands = []; p = lo + 12
     while p <= hi - 12:
@@ -161,10 +162,12 @@ def lay(ax, c, lo, hi):
     if tail: out.append(tail[-1])
     return out
 straps = []
+PLACED = []
 for ax, pos, lo, hi in SLB:
     h = math.sqrt(max(R * R - pos * pos, 0)); lo2, hi2 = max(lo, -h), min(hi, h, XFRONT if ax == 1 else 1e9)
     ps = lay(ax, pos, lo2, hi2)
     if not ps: print("NO STRAP POSITION on seam", ax, pos, lo2, hi2)
-    for p in ps: straps.append((ax, pos, p))
+    for p in ps:
+        straps.append((ax, pos, p)); PLACED.append((pos - 12, pos + 12, p - 6, p + 6) if ax == 0 else (p - 6, p + 6, pos - 12, pos + 12))
 print("straps", len(straps), [(a, round(c), round(p)) for a, c, p in straps])
 json.dump({"base_plan": [bpl[1], bpl[2], bpl[3]], "top_plan": [tpl[1], tpl[2], tpl[3]], "base_tiles": TB, "top_tiles": TT, "pillars": pill, "posts": posts, "straps": straps, "gap": gap}, open(D + "ca_plan_out.json", "w"), indent=1)

@@ -45,13 +45,13 @@ env = doc.Envelopes
 grp = doc.getObject("Seals")
 if grp is None:
     grp = doc.addObject("App::DocumentObjectGroup", "Seals"); env.addObject(grp)
-for n in ("Seal_DuctBin", "Seal_FilterLobe", "Seal_BinRim"):
-    o = doc.getObject(n)
-    if o is not None:
-        ins = [x.Name for x in o.OutList]
-        doc.removeObject(n)
-        for x in ins:
-            if doc.getObject(x) is not None and x.startswith(n): doc.removeObject(x)
+left = [o.Name for o in doc.Objects if o.Name.startswith("Seal_")]     # remove every earlier seal and its operands, dependants first
+for _ in range(8):
+    for n in list(left):
+        o = doc.getObject(n)
+        if o is None: left.remove(n); continue
+        if not [u for u in o.InList if u.TypeId != "App::DocumentObjectGroup"]: doc.removeObject(n); left.remove(n)
+assert not left, left
 
 def box(name, x, y, z, L, W, H):
     b = doc.addObject("Part::Box", name)
@@ -68,10 +68,10 @@ def seal(name, outer, hole, label2):
     return c
 
 # duct C outlet <-> bin front wall: frame = duct C end face (outer) minus the bin inlet / duct bore, X gap gasket_t
-o = box("Seal_DuctBin_Outer", "Params.bin_x0_sl", "-Params.duct_c_w / 2", "Params.duct_c_bot",
-        "Params.gasket_t", "Params.duct_c_w", "Params.bin_top_sl - Params.duct_c_bot")
-h = box("Seal_DuctBin_Hole", "Params.bin_x0_sl - 1", "-(Params.duct_c_w / 2 - Params.wall)", "Params.duct_c_bot + Params.wall",
-        "Params.gasket_t + 2", "Params.duct_c_w - 2 * Params.wall", "Params.top_plate_bot - 2 * Params.wall - Params.duct_c_bot")
+o = box("Seal_DuctBin_Outer", "Params.bin_x0_sl", "Params.bin_y0_sl", "Params.duct_c_bot",
+        "Params.gasket_t", "Params.duct_c_y1 - Params.bin_y0_sl", "Params.bin_top_sl - Params.duct_c_bot")
+h = box("Seal_DuctBin_Hole", "Params.bin_x0_sl - 1", "Params.bin_y0_sl + Params.bin_wall", "Params.duct_c_bot + Params.wall",
+        "Params.gasket_t + 2", "Params.duct_c_y1 - Params.wall - (Params.bin_y0_sl + Params.bin_wall)", "Params.top_plate_bot - 2 * Params.wall - Params.duct_c_bot")
 s1 = seal("Seal_DuctBin", o, h, "EPDM foam seal, flat duct C outlet to bin front wall (gasket_t installed; tape gasket_free_t). Estimate, product not chosen")
 # fan-box lobe <-> bin lobe filter window: frame = overlap of the two faces minus the filter window
 o = box("Seal_FilterLobe_Outer", "Params.bin_lobe_x0", "Params.fanbox_lobe_y0", "Params.bin_floor_sl",

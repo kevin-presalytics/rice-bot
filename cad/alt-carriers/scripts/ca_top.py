@@ -35,11 +35,11 @@ def build(piece):
     pi = pts_on(t, PI_ROT_UP, 3.4)
     if pi:
         feat_pad(b, "PiStandoffs", "top_plate_bot", "pi_hang_standoff", circles_at(pi, "m25_standoff_dia"), reversed=True)
-        feat_pocket(b, "PiInserts", "top_plate_bot - pi_hang_standoff", "pi_hang_standoff + top_plate_t - insert_floor", circles_at(pi, "m25_insert_dia"), reversed=True)
+        feat_pocket(b, "PiPilots", "top_plate_bot - pi_hang_standoff", "st_m25_hole", circles_at(pi, "st_m25_pilot"), reversed=True)
     po = pts_on(t, POLOLU_ROT + CV_HOLES, 2.9)
     if po:
         feat_pad(b, "HangStandoffs", "top_plate_bot", "hang_standoff", circles_at(po, "m2_standoff_dia"), reversed=True)
-        feat_pocket(b, "HangInserts", "top_plate_bot - hang_standoff", "m2_insert_len", circles_at(po, "m2_insert_dia"), reversed=True)
+        feat_pocket(b, "HangPilots", "top_plate_bot - hang_standoff", "st_m2_hole", circles_at(po, "st_m2_pilot"), reversed=True)
     for nm, (cx, cy, L, W, zb, ax) in HANG.items():
         m = 0.3 + 1.6 + 0.5; Xc, Yc, Lv, Wv = (ev(E(v)) for v in (cx, cy, L, W))
         r4 = (Xc - Lv / 2 - m, Xc + Lv / 2 + m, Yc - Wv / 2 - m, Yc + Wv / 2 + m)

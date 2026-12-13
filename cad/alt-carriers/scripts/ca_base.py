@@ -23,7 +23,7 @@ def build(piece):
     nano = pts_on(t, NANO, 3.0)
     if nano:
         feat_pad(b, "NanoStandoffs", "plate_top_z", "nano_standoff", circles_at(nano, "m25_standoff_dia"))
-        feat_pocket(b, "NanoInserts", "plate_top_z + nano_standoff", "nano_standoff + deck - insert_floor", circles_at(nano, "m25_insert_dia"))
+        feat_pocket(b, "NanoPilots", "plate_top_z + nano_standoff", "st_m25_hole", circles_at(nano, "st_m25_pilot"))
     # lidar USB adapter on its 40 x 10 edge
     lx0, lx1 = "lidar_adapter_x - lidar_adapter_L / 2 - fit_clear", "lidar_adapter_x + lidar_adapter_L / 2 + fit_clear"
     ly0, ly1 = "lidar_adapter_y - lidar_adapter_W / 2 + 4", "lidar_adapter_y + lidar_adapter_W / 2 - 4"
@@ -74,7 +74,7 @@ def build(piece):
     hp = pts_on(t, HUBP, ev(E("m2_standoff_dia / 2")))
     if hp:
         feat_pad(b, "HubPosts", "plate_top_z", "hub_pad_h", circles_at(hp, "m2_standoff_dia"))
-        feat_pocket(b, "HubPilots", "plate_top_z + hub_pad_h", "hub_pad_h + deck", circles_at(hp, "st_m2_pilot"))
+        feat_pocket(b, "HubPilots", "plate_top_z + hub_pad_h", "st_m2_hole", circles_at(hp, "st_m2_pilot"))
     m3 = pts_on(t, M3_CLEAR, 2)
     if m3: feat_pocket(b, "ScrewHoles", "plate_top_z", None, circles_at(m3, "m3_clear"), through=True)
     ck = pts_on(t, strap_pts(), 3.2)

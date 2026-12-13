@@ -13,15 +13,14 @@ def addp(name, val, unit, note):
     SH.set("C%d" % r, "'" + unit); SH.set("D%d" % r, "'" + note)
 
 # ---- obstacles (xy boxes of anything solid between the plates) for pillars / posts
-SKIP_OBS = {"ScanPlane", "CameraView", "BumperZone", "QiMetalFree", "MotorTravel_L", "MotorTravel_R", "SwingArmZone_L", "SwingArmZone_R"}
+SKIP_OBS = {"ScanPlane", "CameraView", "BumperZone", "QiMetalFree"}
 obs = []
-def walk(g):
-    for o in g.Group:
-        if o.TypeId == "App::DocumentObjectGroup": walk(o)
-        elif hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Volume > 0 and o.Name not in SKIP_OBS and not o.Name.startswith("Antenna") and not o.Name.startswith("Seal"):
-            b = o.Shape.BoundBox
-            if b.ZMax > X("plate_top_z") + 0.5 and b.ZMin < X("top_plate_bot") - 0.5 and b.XMin < 60: obs.append((o.Name, (b.XMin, b.XMax, b.YMin, b.YMax)))
-for g in ("Envelopes", "KeepOuts"): walk(doc.getObject(g))
+_s = []
+for g in ("Envelopes", "KeepOuts"): walk_solids(doc.getObject(g), _s)
+for n_, s_ in _s:
+    if n_ in SKIP_OBS or n_.startswith(("Antenna", "Seal")): continue
+    b = s_.BoundBox
+    if b.ZMax > X("plate_top_z") + 0.5 and b.ZMin < X("top_plate_bot") - 0.5 and b.XMin < 60: obs.append((n_, (b.XMin, b.XMax, b.YMin, b.YMax)))
 for n in ("RiserDuct", "Bin", "FanBox", "NozzleDuct", "LidarCup", "EStopPanel", "ArmBracket_L", "ArmBracket_R", "SwingArm_L", "SwingArm_R", "SwitchMount_L", "SwitchMount_R", "BumperGuide_L", "BumperGuide_R", "ToFMount_L", "ToFMount_R"):
     o = doc.getObject(n); b = o.Shape.BoundBox; obs.append((n, (b.XMin, b.XMax, b.YMin, b.YMax)))
 def hit(p, r, boxes, m=0.0):
@@ -35,7 +34,17 @@ def avoid_boxes(items): return [b for lst in items.values() for b, m in lst if m
 AB, AT = avoid_boxes(bs), avoid_boxes(ts)
 M = 3.5
 XFRONT = X("plate_front_x")
-UNDER = [(-37, 38, -33, 33), (-36, 36, 116, 148), (-36, 36, -148, -116), (-240, -215, -12, 12)]   # nozzle duct, wheels, caster below the plate
+UNDER = []     # everything that occupies the strap layer under the base plate (z 14.05 .. 20.95): wheels, motors, nozzle duct, caster, keep-outs
+_all = []
+for g_ in ("Envelopes", "KeepOuts"): walk_solids(doc.getObject(g_), _all)
+for n_ in ("NozzleDuct", "SwingArm_L", "SwingArm_R", "ArmBracket_L", "ArmBracket_R", "SwitchMount_L", "SwitchMount_R", "RiserDuct", "FanBox", "ToFMount_L", "ToFMount_R", "BumperGuide_L", "BumperGuide_R"):
+    o_ = doc.getObject(n_)
+    if o_ is not None: _all.append((n_, o_.Shape))
+for n_, s_ in _all:
+    if n_.startswith(("Seal", "ScanPlane")): continue
+    bb_ = s_.BoundBox
+    if bb_.ZMin < 20.95 and bb_.ZMax > 14.05: UNDER.append((bb_.XMin, bb_.XMax, bb_.YMin, bb_.YMax))
+print("under-plate boxes", len(UNDER))
 CUTS = [rbox("-well_motor_hx", "well_motor_hx", "well_motor_y0", "well_motor_y1"), rbox("-well_motor_hx", "well_motor_hx", "-well_motor_y1", "-well_motor_y0"),
         rbox("-well_wheel_hx", "well_wheel_hx", "well_wheel_y0", "well_wheel_y1"), rbox("-well_wheel_hx", "well_wheel_hx", "-well_wheel_y1", "-well_wheel_y0")] + UNDER
 json.dump({"R": R, "XFRONT": XFRONT, "lug_rc": X("lug_rc"), "pil_r": X("pillar_d") / 2, "post_r": X("post_d") / 2, "obs": [b for n, b in OBS_ENV],

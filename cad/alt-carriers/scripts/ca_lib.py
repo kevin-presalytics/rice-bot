@@ -77,4 +77,17 @@ def clip_rect(s, xa_e, xb_e, ya_e, yb_e, R_e):
     # line ends that were cut by the circle: coincident with an arc end (above).  A free end at a rect corner shared with a cut line is fixed too.
     # If the rectangle is cut by the circle but both ends of a line lie on the circle with an arc between them, the arc constraint fixes them.
     return ids
+def walk_solids(grp, out, skip=()):
+    """(name, shape) of every solid under a group, following App::Part / App::Link children with their global placement (as t_checks.py)."""
+    for o in grp.Group:
+        if o.TypeId == "App::DocumentObjectGroup": walk_solids(o, out, skip)
+        elif o.isDerivedFrom("App::Link") or (o.isDerivedFrom("App::Part") and not o.isDerivedFrom("PartDesign::Body")):
+            tgt = o.getLinkedObject(True); mem = set(c.Name for c in tgt.Group)
+            for ch in tgt.Group:
+                if not hasattr(ch, "Shape") or ch.TypeId.startswith(("Sketcher", "App::Origin")) or ch.Name in skip: continue
+                if any(u.Name in mem and u.TypeId in ("Part::Cut", "Part::Fuse", "Part::Common") for u in ch.InList): continue
+                s = Part.getShape(o, ch.Name + ".", needSubElement=True, transform=True)
+                if not s.isNull() and s.Solids: out.append((ch.Name, s))
+        elif (o.TypeId == "PartDesign::Body" or (hasattr(o, "Shape") and not o.isDerivedFrom("PartDesign::Feature"))) and o.Name not in skip:
+            if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Name, o.Shape))
 print("ca_lib loaded")

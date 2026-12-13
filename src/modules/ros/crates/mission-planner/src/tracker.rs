@@ -1,4 +1,6 @@
 //! Detections -> tracks (ADR 0009 §2-4). Plain Rust: no ROS, no sockets.
+use crate::assign::hungarian;
+use crate::kalman;
 use crate::objects::*;
 use crate::world::Category;
 use serde::Deserialize;
@@ -107,6 +109,8 @@ struct Entry {
     t: Track,
     misses: u32,
     unconfirmed_since: f64,
+    /// Loaded from an earlier run and not yet seen in this one.
+    prior: bool,
 }
 
 #[derive(Default)]
@@ -115,6 +119,70 @@ pub struct Tracker {
     entries: Vec<Entry>,
     next_id: u32,
     pub weak_seen: u32,
+    /// Movable objects no longer where they were: waiting to be recognised somewhere else.
+    lost: Vec<Entry>,
+    /// Pairs of ids detected in the same frame: certainly two different things.
+    together: std::collections::HashSet<(u32, u32)>,
+    next_reconcile: f64,
+    vision_t: f64,
+}
+
+/// Squared Mahalanobis distance above which a sighting is not that track (χ², 2 dof, 99 %).
+const GATE_D2: f64 = 9.21;
+const NEVER: f64 = 1e9;
+/// Farthest a vanished object is believed to have gone (m).
+const MAX_MOVE: f64 = 1.5;
+
+fn pair(a: u32, b: u32) -> (u32, u32) {
+    (a.min(b), a.max(b))
+}
+
+/// How much an object may drift, m² per second: bowls get pushed, the rest stay.
+fn process_noise(c: Category) -> f64 {
+    match c {
+        Category::Movable => 5e-4,
+        Category::Objective => 1e-6,
+        _ => 1e-5,
+    }
+}
+
+struct Sighting<'a> {
+    cls: &'a str,
+    conf: f64,
+    category: Category,
+    known: bool,
+    class: Class,
+    z: [f64; 2],
+    r: kalman::Cov,
+}
+
+impl Sighting<'_> {
+    fn cost(&self, t: &Track) -> f64 {
+        // Which tracks this could be, and a handicap for the less likely kind.
+        let handicap = if self.known {
+            if t.category != self.category {
+                return NEVER;
+            }
+            0.0
+        } else if t.category == Category::Unknown {
+            1.0
+        } else if t.class == self.cls {
+            0.0
+        } else {
+            return NEVER;
+        };
+        // A very uncertain sighting must not reach across the room.
+        let reach = match t.category {
+            Category::Objective => 0.25,
+            Category::SemiStatic => 0.6,
+            _ => 0.45,
+        };
+        if (t.x - self.z[0]).hypot(t.y - self.z[1]) > reach {
+            return NEVER;
+        }
+        let d2 = kalman::distance2([t.x, t.y], t.cov, self.z, self.r);
+        if d2 < GATE_D2 { (d2 + handicap).min(GATE_D2 - 1e-3) } else { NEVER }
+    }
 }
 
 fn to_map(p: &RobotPose, r: (f64, f64)) -> (f64, f64) {
@@ -128,19 +196,118 @@ impl Tracker {
     }
 
     pub fn map(&self, t: f64) -> ObjectMap {
-        ObjectMap { t, tracks: self.entries.iter().map(|e| e.t.clone()).collect() }
+        ObjectMap { t, vision_t: self.vision_t, tracks: self.entries.iter().map(|e| e.t.clone()).collect() }
     }
 
+    /// Objects saved by an earlier run: believed, but loosely, until seen again (or seen to be gone).
     pub fn load(&mut self, tracks: Vec<Track>) {
         for mut t in tracks {
             self.next_id = self.next_id.max(t.id + 1);
             t.confirmed = true;
-            self.entries.push(Entry { t, misses: 0, unconfirmed_since: 0.0 });
+            let slack: f64 = match t.category {
+                Category::Movable => 0.20,
+                Category::Fixture => 0.03,
+                _ => 0.12,
+            };
+            t.cov = [t.cov[0] + slack * slack, t.cov[1], t.cov[2] + slack * slack];
+            // This run's clock starts again.
+            (t.first_seen, t.last_seen) = (-1.0, -1.0);
+            self.entries.push(Entry { t, misses: 0, unconfirmed_since: 0.0, prior: true });
         }
     }
 
+    /// The slower layer above per-frame matching (ADR 0009 §4): the same thing under two ids.
+    fn reconcile(&mut self) {
+        // 1. Duplicates: tracks that cannot be told apart and were never seen at the same time.
+        let mut i = 0;
+        while i < self.entries.len() {
+            let mut j = i + 1;
+            while j < self.entries.len() {
+                let (a, b) = (&self.entries[i].t, &self.entries[j].t);
+                let same_kind = a.confirmed && b.confirmed && a.category == b.category && a.class == b.class;
+                // Closer than two such things could physically sit.
+                let near = match a.category {
+                    Category::Objective => 0.08,
+                    Category::SemiStatic => 0.35,
+                    _ => 0.14,
+                };
+                if same_kind
+                    && !self.together.contains(&pair(a.id, b.id))
+                    && (a.x - b.x).hypot(a.y - b.y) < near
+                    && kalman::distance2([a.x, a.y], a.cov, [b.x, b.y], b.cov) < GATE_D2
+                {
+                    let dup = self.entries.remove(j);
+                    // Keep the older identity.
+                    if dup.t.id < self.entries[i].t.id {
+                        self.entries[i].t.id = dup.t.id;
+                        self.entries[i].t.home = dup.t.home;
+                    }
+                    let k = &mut self.entries[i];
+                    let mut x = [k.t.x, k.t.y];
+                    kalman::update(&mut x, &mut k.t.cov, [dup.t.x, dup.t.y], dup.t.cov, 0.0);
+                    (k.t.x, k.t.y) = (x[0], x[1]);
+                    k.t.n_obs += dup.t.n_obs;
+                    k.t.last_seen = k.t.last_seen.max(dup.t.last_seen);
+                    k.prior &= dup.prior;
+                } else {
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+        // 2. Moves: something that vanished, and the same class turning up where it was not before.
+        if self.lost.is_empty() {
+            return;
+        }
+        let m = self.entries.len();
+        let cost: Vec<Vec<f64>> = self
+            .lost
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let mut row: Vec<f64> = self
+                    .entries
+                    .iter()
+                    .map(|e| {
+                        let dist = (e.t.x - l.t.x).hypot(e.t.y - l.t.y);
+                        let new_here = e.t.confirmed && !e.prior && e.t.first_seen > l.t.last_seen;
+                        if new_here && e.t.class == l.t.class && !self.together.contains(&pair(e.t.id, l.t.id)) && dist <= MAX_MOVE {
+                            dist
+                        } else {
+                            NEVER
+                        }
+                    })
+                    .collect();
+                row.extend((0..self.lost.len()).map(|k| if k == i { MAX_MOVE + 1.0 } else { NEVER }));
+                row
+            })
+            .collect();
+        let assigned = hungarian(&cost);
+        let mut found = vec![false; self.lost.len()];
+        for (i, l) in self.lost.iter().enumerate() {
+            let j = assigned[i];
+            if j < m && cost[i][j] <= MAX_MOVE {
+                let e = &mut self.entries[j];
+                e.t.id = l.t.id;
+                // Moved during this run (a push): home is where it was. Moved between runs: home is here.
+                if !l.prior {
+                    e.t.home = l.t.home;
+                }
+                found[i] = true;
+            }
+        }
+        let mut k = 0;
+        self.lost.retain(|_| {
+            k += 1;
+            !found[k - 1]
+        });
+    }
+
     pub fn update(&mut self, pkt: &Packet, pose: &RobotPose, cam: &Camera, now: f64) {
+        self.vision_t = pkt.t;
         let mut hit = vec![false; self.entries.len()];
+        // 1. Every detection as a sighting on the map, with its uncertainty.
+        let mut seen = vec![];
         for d in &pkt.dets {
             let Some(b) = d.bx.or(d.boxp) else { continue };
             let Some(g) = cam.floor_point((b[0] + b[2]) / 2.0, b[3]) else { continue };
@@ -151,80 +318,85 @@ impl Tracker {
             // Ground point -> centre of the object: `offset` further along the line of sight, in the map frame.
             let (gx, gy) = to_map(pose, g);
             let (cx0, cy0) = to_map(pose, (cam.x, 0.0));
-            let len = ((gx - cx0).powi(2) + (gy - cy0).powi(2)).sqrt().max(1e-6);
-            let (px, py) = (gx + (gx - cx0) / len * cl.offset, gy + (gy - cy0) / len * cl.offset);
+            let range = (gx - cx0).hypot(gy - cy0).max(1e-6);
+            let bearing = (gy - cy0).atan2(gx - cx0);
+            let z = [gx + bearing.cos() * cl.offset, gy + bearing.sin() * cl.offset];
+            let r = kalman::measurement(range, cam.z, cam.f(), bearing, cl.offset);
             if !known {
                 self.weak_seen += 1;
             }
-            // Range makes the floor point jump by several cm per pixel row: gates must cover it, or one object becomes many tracks.
-            let gate = match category {
-                Category::Objective => 0.15,
-                Category::SemiStatic => 0.45,
-                _ => 0.30,
-            };
-            // A weak look at something already identified is that thing again, not a new unknown.
-            let same = (!known)
-                .then(|| {
-                    self.entries
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, e)| e.t.category != Category::Unknown && e.t.class == d.cls)
-                        .map(|(i, e)| (i, (e.t.x - px).hypot(e.t.y - py)))
-                        .filter(|(_, dist)| *dist < 0.35)
-                        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
-                })
-                .flatten();
-            if let Some((i, _)) = same {
-                self.entries[i].misses = 0;
-                self.entries[i].t.last_seen = now;
-                hit[i] = true;
-                continue;
-            }
-            let m = self
-                .entries
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| e.t.category == category && (known || e.t.class == d.cls || category == Category::Unknown))
-                .map(|(i, e)| (i, ((e.t.x - px).powi(2) + (e.t.y - py).powi(2)).sqrt()))
-                .filter(|(_, dist)| *dist < gate)
-                .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
-            match m {
-                Some((i, _)) => {
-                    let e = &mut self.entries[i];
-                    let alpha = (1.0 / (e.t.n_obs as f64 + 1.0)).max(if category == Category::Movable { 0.3 } else { 0.15 });
-                    e.t.x += alpha * (px - e.t.x);
-                    e.t.y += alpha * (py - e.t.y);
-                    e.t.conf = 0.7 * e.t.conf + 0.3 * d.conf;
-                    e.t.n_obs += 1;
-                    e.t.last_seen = now;
-                    e.misses = 0;
-                    if known {
-                        e.t.class = d.cls.clone();
+            seen.push(Sighting { cls: &d.cls, conf: d.conf, category, known, class: cl, z, r });
+        }
+        // 2. Assign sightings to tracks, all at once: each track takes at most one per frame. The extra
+        //    columns are "none of them", at the price of the gate, so a poor match starts a new track.
+        let (n, m) = (seen.len(), self.entries.len());
+        let cost: Vec<Vec<f64>> = seen
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let mut row: Vec<f64> = self.entries.iter().map(|e| s.cost(&e.t)).collect();
+                row.extend((0..n).map(|k| if k == i { GATE_D2 } else { NEVER }));
+                row
+            })
+            .collect();
+        let assigned = hungarian(&cost);
+        // 3. Update the matched tracks; the rest are new.
+        for (i, s) in seen.iter().enumerate() {
+            let j = assigned[i];
+            if j < m && cost[i][j] < GATE_D2 {
+                let e = &mut self.entries[j];
+                e.misses = 0;
+                hit[j] = true;
+                if e.prior {
+                    e.prior = false;
+                    e.t.first_seen = -1.0;
+                    if e.t.home.is_some() {
+                        e.t.home = Some(s.z);
                     }
-                    hit[i] = true;
                 }
-                None => {
-                    let id = self.next_id;
-                    self.next_id += 1;
-                    let t = Track {
-                        id,
-                        class: d.cls.clone(),
-                        category,
-                        x: px,
-                        y: py,
-                        r: cl.r,
-                        hw: cl.hw,
-                        hd: cl.hd,
-                        conf: d.conf,
-                        n_obs: 1,
-                        first_seen: now,
-                        last_seen: now,
-                        home: (category == Category::Movable).then_some([px, py]),
-                        confirmed: false,
-                    };
-                    self.entries.push(Entry { t, misses: 0, unconfirmed_since: now });
-                    hit.push(true);
+                // A weak look at something already identified keeps it alive, nothing more.
+                if !s.known && e.t.category != Category::Unknown {
+                    e.t.last_seen = now;
+                    continue;
                 }
+                let q = process_noise(e.t.category) * (now - e.t.last_seen).max(0.0);
+                let mut x = [e.t.x, e.t.y];
+                kalman::update(&mut x, &mut e.t.cov, s.z, s.r, q);
+                (e.t.x, e.t.y) = (x[0], x[1]);
+                e.t.conf = 0.7 * e.t.conf + 0.3 * s.conf;
+                e.t.n_obs += 1;
+                e.t.last_seen = now;
+                if s.known {
+                    e.t.class = s.cls.to_string();
+                }
+            } else {
+                let id = self.next_id;
+                self.next_id += 1;
+                let t = Track {
+                    id,
+                    class: s.cls.to_string(),
+                    category: s.category,
+                    x: s.z[0],
+                    y: s.z[1],
+                    cov: s.r,
+                    r: s.class.r,
+                    hw: s.class.hw,
+                    hd: s.class.hd,
+                    conf: s.conf,
+                    n_obs: 1,
+                    first_seen: now,
+                    last_seen: now,
+                    home: (s.category == Category::Movable).then_some(s.z),
+                    confirmed: false,
+                };
+                self.entries.push(Entry { t, misses: 0, unconfirmed_since: now, prior: false });
+                hit.push(true);
+            }
+        }
+        let ids: Vec<u32> = self.entries.iter().zip(&hit).filter(|(_, h)| **h).map(|(e, _)| e.t.id).collect();
+        for (k, a) in ids.iter().enumerate() {
+            for b in &ids[k + 1..] {
+                self.together.insert(pair(*a, *b));
             }
         }
         // Evidence of absence: in view, close enough to be sure, and not detected.
@@ -238,7 +410,8 @@ impl Tracker {
             let (s, c) = pose.th.sin_cos();
             let (fwd, lat) = (c * dx + s * dy, -s * dx + c * dy);
             let in_view = fwd >= self.p.near && fwd <= reliable && lat.abs() <= fwd * self.p.half_angle_deg.to_radians().tan();
-            if in_view && e.t.confirmed && matches!(e.t.category, Category::Objective | Category::Movable) {
+            // Things remembered from an earlier run must show up again, whatever they are.
+            if in_view && e.t.confirmed && (e.prior || matches!(e.t.category, Category::Objective | Category::Movable)) {
                 e.misses += 1;
             }
         }
@@ -247,11 +420,18 @@ impl Tracker {
         for e in self.entries.iter_mut() {
             if !e.t.confirmed && e.t.n_obs >= confirm && (e.t.conf >= self.p.accept_objective.min(self.p.accept) || e.t.category == Category::Unknown) {
                 e.t.confirmed = true;
+                if e.t.home.is_some() {
+                    e.t.home = Some([e.t.x, e.t.y]);
+                }
             }
         }
         // Confirmed tracks that were expected in view and missed for `drop` frames are gone; unconfirmed
         // ones that were seen once and never again (false alarms) are dropped after a few seconds.
-        self.entries.retain(|e| e.misses < drop && (e.t.confirmed || now - e.unconfirmed_since < 4.0));
+        let (gone, kept): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|e| e.misses >= drop || (!e.t.confirmed && now - e.unconfirmed_since >= 4.0));
+        self.entries = kept;
+        self.lost.extend(gone.into_iter().filter(|e| e.t.confirmed && e.t.category == Category::Movable));
         // Ghosts: an "unknown" guess at a class that has since been identified right there.
         let identified: Vec<(String, f64, f64)> = self
             .entries
@@ -262,6 +442,10 @@ impl Tracker {
         self.entries.retain(|e| {
             e.t.category != Category::Unknown || !identified.iter().any(|(c, x, y)| *c == e.t.class && (x - e.t.x).hypot(y - e.t.y) < 0.5)
         });
+        if now >= self.next_reconcile {
+            self.next_reconcile = now + 1.0;
+            self.reconcile();
+        }
     }
 }
 
@@ -292,6 +476,80 @@ mod tests {
 
     fn pkt(dets: Vec<Det>) -> Packet {
         Packet { t: 0.0, w: 1280.0, h: 720.0, dets }
+    }
+
+    #[test]
+    fn two_rice_patches_in_one_frame_stay_two_tracks() {
+        let cam = cam();
+        let mut tr = Tracker::new(Params::default());
+        let pose = RobotPose::default();
+        for k in 0..6 {
+            let p = pkt(vec![det(&cam, "rice_patch", 0.8, 0.35, 0.05), det(&cam, "rice_patch", 0.8, 0.35, -0.05)]);
+            tr.update(&p, &pose, &cam, k as f64 * 0.2);
+        }
+        let m = tr.map(1.2);
+        assert_eq!(m.tracks.len(), 2, "{:?}", m.tracks);
+        assert!(m.tracks.iter().all(|t| t.n_obs == 6));
+    }
+
+    fn look(tr: &mut Tracker, dets: &[(&str, f64, f64)], pose: RobotPose, from: usize, frames: usize) {
+        let cam = cam();
+        for k in from..from + frames {
+            let p = pkt(dets.iter().map(|(c, x, y)| det(&cam, c, 0.9, *x, *y)).collect());
+            tr.update(&p, &pose, &cam, k as f64 * 0.2);
+        }
+    }
+
+    #[test]
+    fn a_bowl_that_moves_keeps_its_name_and_home() {
+        let mut tr = Tracker::new(Params::default());
+        let here = RobotPose::default();
+        look(&mut tr, &[("dog_bowl", 0.45, 0.0)], here, 0, 6);
+        let before = tr.map(1.0).tracks[0].clone();
+        // Gone from there (while we look), then found well beyond the matching reach.
+        look(&mut tr, &[], here, 6, 8);
+        assert!(tr.map(3.0).tracks.is_empty(), "no longer an obstacle at the old spot");
+        let turned = RobotPose { x: 0.0, y: 0.0, th: 1.57 };
+        look(&mut tr, &[("dog_bowl", 0.45, 0.0)], turned, 20, 12);
+        let m = tr.map(7.0);
+        assert_eq!(m.tracks.len(), 1);
+        assert_eq!(m.tracks[0].id, before.id);
+        assert_eq!(m.tracks[0].home, before.home);
+        assert!(m.tracks[0].y > 0.4, "{:?}", m.tracks[0]);
+    }
+
+    #[test]
+    fn two_names_for_one_thing_are_merged_but_two_seen_together_are_not() {
+        let mut tr = Tracker::new(Params::default());
+        let here = RobotPose::default();
+        look(&mut tr, &[("rice_patch", 0.35, 0.0)], here, 0, 6);
+        let mut dup = tr.map(1.0).tracks[0].clone();
+        dup.id = 99;
+        dup.x += 0.02;
+        tr.entries.push(Entry { t: dup, misses: 0, unconfirmed_since: 0.0, prior: false });
+        tr.reconcile();
+        assert_eq!(tr.map(1.0).tracks.len(), 1);
+        let mut tr = Tracker::new(Params::default());
+        look(&mut tr, &[("rice_patch", 0.35, 0.03), ("rice_patch", 0.35, -0.03)], here, 0, 12);
+        assert_eq!(tr.map(3.0).tracks.len(), 2);
+    }
+
+    #[test]
+    fn objects_from_the_last_run_are_found_again_or_retired() {
+        let mut first = Tracker::new(Params::default());
+        let here = RobotPose::default();
+        look(&mut first, &[("chair", 0.5, 0.15), ("dog_bowl", 0.45, -0.1)], here, 0, 6);
+        let saved = first.map(1.0).tracks;
+        let bowl = saved.iter().find(|t| t.class == "dog_bowl").unwrap().id;
+        let mut next = Tracker::new(Params::default());
+        next.load(saved);
+        // The bowl is 10 cm further on; the chair has been taken away.
+        look(&mut next, &[("dog_bowl", 0.55, -0.1)], here, 0, 20);
+        let m = next.map(4.0);
+        assert_eq!(m.tracks.len(), 1, "{:?}", m.tracks);
+        assert_eq!(m.tracks[0].id, bowl);
+        let home = m.tracks[0].home.unwrap();
+        assert!((home[0] - m.tracks[0].x).abs() < 0.05, "home is where it is this run: {home:?} {:?}", m.tracks[0]);
     }
 
     #[test]

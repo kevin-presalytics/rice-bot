@@ -24,9 +24,9 @@ sudo loginctl enable-linger "$USER"      # keep it running when logged out
 grep RICEBOT_VISION_TOKEN ~/rice-bot/.env   # copy this line into .env on the dev machine
 ```
 
-It listens on port 9200 and **keeps every frame it is sent** in `~/ricebot-frames/<date>/`: a `.jpg`
+It listens on port 9200 and **keeps a random 10 % of the frames it is sent** (`--save-fraction`; exact repeats are skipped) in `~/ricebot-frames/<date>/`: a `.jpg`
 and a `.json` with the sim ground truth, true boxes (`labels`) and what was reported (`dets`).
-Saving stops at 20 GB (`--save-max-gb`); nothing is deleted. Occlusion is not checked in `labels`,
+Saving stops at 2 GB (`--save-max-gb`); nothing is deleted. Occlusion is not checked in `labels`,
 so review them before training.
 
 Check from the dev machine:

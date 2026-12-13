@@ -44,7 +44,8 @@ def base_static():
     I["Qi"] = [(cbox("qi_coil_x", "qi_coil_y", "qi_coil_L + 2 * fit_clear"), 1)]
     yo = X("fan_outlet_y"); I["ExhaustHole"] = [(rbox("-turn_radius", "fan_x", "fan_outlet_y - fan_outlet_W / 2 - fit_clear", "fan_outlet_y + fan_outlet_W / 2 + fit_clear"), 1)]
     I["EStopWindow"] = [(rbox("estop_x - estop_head_L / 2 - 1", "estop_x + estop_head_L / 2 + 1", "estop_face_y - estop_head_H", "turn_radius + 2"), 1)]
-    I["Ports"] = [(rbox("-turn_radius", "-shell_in_r + 40", "pwr_sw_y - pwr_sw_w / 2", "pwr_sw_y + pwr_sw_w / 2"), 1), (rbox("-turn_radius", "-shell_in_r + 40", "chg_y - chg_dia / 2", "chg_y + chg_dia / 2"), 1)]
+    px = lambda yv: "-sqrt(shell_in_r ^ 2 - (%s) ^ 2) + 20" % yv       # port holes: drilled along X from 20 mm inside the wall
+    I["Ports"] = [(rbox("-turn_radius", px("pwr_sw_y"), "pwr_sw_y - pwr_sw_w / 2", "pwr_sw_y + pwr_sw_w / 2"), 1), (rbox("-turn_radius", px("chg_y"), "chg_y - chg_dia / 2", "chg_y + chg_dia / 2"), 1)]
     return I
 
 def top_static():

@@ -120,6 +120,21 @@ while len(posts) < 18:
     if gap <= 70 or not cand: break
     best = max(cand, key=lambda c: min(math.hypot(c[0] - s_[0], c[1] - s_[1]) for s_ in sup + posts) - 0.6 * math.hypot(c[0] - p[0], c[1] - p[1]))
     posts.append(best); cand = [c for c in cand if math.hypot(c[0] - best[0], c[1] - best[1]) > 45]
+# every top-plate tile needs >= 3 non-collinear screws: add posts inside tiles that lack them
+S3 = [(x, y) for x in range(-int(R), 40, 3) for y in range(-int(R), int(R), 3)]
+cand_all = [p for p in S3 if not hit(p, PR, obs, 1.5) and not hit(p, PR, BI, 1.5) and not hit(p, 3.3, TI, 1.0) and not near_seam(p, PR, SLB, 1.5) and not near_seam(p, 3.3, SLT, 2.0) and math.hypot(*p) < R - 14]
+def inside(t, p, m=7): return t[0] + m <= p[0] <= t[1] - m and t[2] + m <= p[1] <= t[3] - m
+def noncol(pts): return len(pts) >= 3 and any(abs((q[0]-pts[0][0])*(r[1]-pts[0][1]) - (q[1]-pts[0][1])*(r[0]-pts[0][0])) > 400 for q in pts for r in pts)
+for _ in range(6):
+    changed = False
+    for nm, t in TT.items():
+        have = [p for p in sup + posts if inside(t, p)]
+        if noncol(have): continue
+        c = [p for p in cand_all if inside(t, p) and all(math.hypot(p[0]-q[0], p[1]-q[1]) > 20 for q in posts)]
+        if not c: print("NO POST CANDIDATE in top tile", nm); continue
+        best = max(c, key=lambda p: min([math.hypot(p[0]-q[0], p[1]-q[1]) for q in have] or [99]))
+        posts.append(best); changed = True; print("extra post for top tile", nm, best)
+    if not changed: break
 print("posts", len(posts), [(round(x, 1), round(y, 1)) for x, y in posts], "largest distance of the plate from a support", round(gap, 1))
 # straps
 CUTS = [tuple(b) for b in d["cuts"]]; PADB = BI + CUTS

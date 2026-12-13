@@ -13,6 +13,16 @@ Everything runs in the compose containers. One host script drives it.
 scripts/vcan-up.sh          # creates vcan0 (needs sudo)
 ```
 
+## On a Jetson Orin (arm64), once
+
+Put these in `.env` at the repository root, then `docker compose build`:
+
+```bash
+ROS_BASE=ros:jazzy              # the default base image is amd64 only
+RENDER_GID=104                  # `getent group render | cut -d: -f3`
+NVIDIA_VISIBLE_DEVICES=all      # without it Gazebo cannot render the camera (--auto)
+```
+
 ## Run a mission
 
 ```bash

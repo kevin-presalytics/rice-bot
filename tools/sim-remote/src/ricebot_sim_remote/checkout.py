@@ -17,11 +17,14 @@ MAIN_PROJECT, REF_PROJECT = "ricebot", "ricebot-ref"
 NODES = ["drive-node", "sensor-node", "vacuum-node", "power-node"]
 SERVICES = ["sim", "pi", "jetson", *NODES]
 # What a branch run needs from the main checkout's .env; nothing else (in particular not the sim server's token).
-ENV_KEYS = ("ROS_BASE", "RENDER_GID", "RICEBOT_VISION_TOKEN")
+ENV_KEYS = ("ROS_BASE", "RENDER_GID", "NVIDIA_VISIBLE_DEVICES", "RICEBOT_VISION_TOKEN")
 # A change to one of these means the images must be rebuilt.
 IMAGE_INPUTS = ("compose.yaml", "src/modules/ros/Dockerfile", "src/modules/ros/rust-toolchain.toml",
                 "src/modules/firmware/Dockerfile", "src/modules/firmware/rust-toolchain.toml",
                 "src/modules/models/Dockerfile")
+
+# cargo colours its output, even into a log: a code sits between "Running" and the space after it.
+_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
 Step = Callable[..., str]   # step(argv, cwd, env=None) -> output; raises on a non-zero exit or cancel
 
@@ -86,7 +89,7 @@ def containers(step: Step, docker: str, repo: Path, root: Path, project: str, st
     end = time.time() + node_timeout
     for node in NODES:
         retried = False
-        while not re.search(rf"Running .*{node}", step([docker, "compose", "logs", node], root, env)):
+        while not re.search(rf"Running .*{node}", _COLOUR.sub("", step([docker, "compose", "logs", node], root, env))):
             if not step([docker, "compose", "ps", "--status", "running", "-q", node], root, env).strip():
                 if retried:
                     raise RuntimeError(f"{node} exited while building: see `docker compose -p {project} logs {node}`")

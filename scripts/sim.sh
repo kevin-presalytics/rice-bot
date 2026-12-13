@@ -110,7 +110,7 @@ done
 [[ "$VISION" != remote || -n "$VISION_URL" ]] || { echo "--vision remote needs --vision-url"; exit 2; }
 
 ip link show vcan0 >/dev/null 2>&1 || { echo "vcan0 missing: run scripts/vcan-up.sh first"; exit 2; }
-mkdir -p run/artifacts   # bind-mounted into the ros containers; must exist and be ours
+mkdir -p run/artifacts run/sim-wires   # bind-mounted into containers; must exist and be ours (docker makes them root's)
 dc up -d sim pi drive-node sensor-node vacuum-node power-node >/dev/null || exit 2
 
 echo "== clean start (restarting the sim and pi containers)"

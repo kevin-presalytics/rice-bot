@@ -47,8 +47,8 @@ def piece(name, ylo, yhi, inner):
         bosses = [("bumper_seam_y + bseam_boss_dy", "splice_z")]
     s = sketch(b, "SpliceBossSketch", pS); circles(s, bosses, "boss_dia")
     pad(b, "SpliceBoss", s, E("splice_boss_len + 0.5"))
-    s = sketch(b, "SpliceInsertSketch", pS); circles(s, bosses, "st_m3_pilot")      # PT screws (fastening rule: not an often-opened joint)
-    pocket(b, "SpliceInsert", s, E("st_m3_hole"), reversed=True)
+    s = sketch(b, "SplicePilotSketch", pS); circles(s, bosses, "st_m3_pilot")      # PT screws (fastening rule: not an often-opened joint)
+    pocket(b, "SplicePilot", s, E("st_m3_hole"), reversed=True)
     doc.recompute()
     return b
 bl = piece("Bumper_L", "0", "bumper_seam_y", True)

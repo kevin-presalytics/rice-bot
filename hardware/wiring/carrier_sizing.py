@@ -29,26 +29,49 @@ P = {  # name: (L, W, H, source)
  "GH 4-pin":       (6.0, 5.0, 4.0, "ASSUMED"),
  "screw term 2":   (10.0, 8.0, 10.0, "ASSUMED"),
  "discretes (R/Q/C block)": (15.0, 10.0, 3.0, "ASSUMED"),
+ "CAN hub": (40.0, 30.0, 10.0, "ASSUMED (hub size not found; Holybro page not read)"),
 }
 sock = {"DevKitC-1","SuperMini C6","SN65HVD230","DRV8874","INA226","Charger Click","INA180 board","FET module"}
-N = {
- "Drive":  {"DevKitC-1":1,"SN65HVD230":1,"DRV8874":2,"XT30PW socket":3,"XH 4-pin":2,"GH 4-pin":1,"discretes (R/Q/C block)":1},
- "Sensor": {"DevKitC-1":1,"SN65HVD230":1,"XH 8-pin":1,"XH 4-pin":2,"XH 2-pin":5,"GH 4-pin":1,"discretes (R/Q/C block)":1},
- "Power":  {"DevKitC-1":1,"SN65HVD230":1,"INA226":1,"Charger Click":1,"XT60 socket":1,"XH 2-pin":6,"XH 4-pin":1,"screw term 2":2,"GH 4-pin":1,"discretes (R/Q/C block)":2},
- "Vacuum": {"SuperMini C6":1,"SN65HVD230":1,"INA180 board":1,"FET module":1,"XT30PW socket":1,"XH 3-pin":1,"XH 4-pin":1,"XH 2-pin":1,"GH 4-pin":1,"discretes (R/Q/C block)":1},
+
+OFF = 1.3   # ASSUMED area factor for a bare module mounted off the carrier (margin + pigtail)
+def mods(n): return {k:v for k,v in n.items()}
+drive  = {"DevKitC-1":1,"SN65HVD230":1,"XT30PW socket":1,"XH 4-pin":2,"XH 6-pin":2,"GH 4-pin":1,"discretes (R/Q/C block)":1}
+sensor = {"DevKitC-1":1,"SN65HVD230":1,"XH 8-pin":1,"XH 4-pin":2,"XH 2-pin":5,"GH 4-pin":1,"discretes (R/Q/C block)":1}
+power  = {"DevKitC-1":1,"SN65HVD230":1,"XT60 socket":1,"XH 2-pin":6,"XH 4-pin":3,"screw term 2":2,"GH 4-pin":1,"discretes (R/Q/C block)":2}
+vac    = {"SuperMini C6":1,"SN65HVD230":1,"XT30PW socket":1,"XH 3-pin":1,"XH 4-pin":1,"XH 2-pin":1,"GH 4-pin":1,"discretes (R/Q/C block)":1}
+def add(*ds):
+    r={}
+    for d in ds:
+        for k,q in d.items(): r[k]=r.get(k,0)+q
+    return r
+# modules moved off the carriers in the "drivers off" scenarios
+off_drive = {"DRV8874":2}
+off_power = {"INA226":1,"Charger Click":1}
+off_vac   = {"INA180 board":1,"FET module":1}
+on_drive  = {"DRV8874":2,"XT30PW socket":2}   # driver sockets + motor-rail connectors back on the carrier
+on_power  = {"INA226":1,"Charger Click":1}
+on_vac    = {"INA180 board":1,"FET module":1}
+SC = {
+ "S0 four carriers, hub, everything on board": ([add(drive,on_drive),sensor,add(power,on_power),add(vac,on_vac)],[],{"CAN hub":1}),
+ "S1 options 2+3: drive+sensor merged, drivers/INA226/charger off, hub": ([add(drive,sensor),power,add(vac,on_vac)],[off_drive,off_power],{"CAN hub":1}),
+ "S2 one merged board, no hub, drivers/INA226/charger off": ([add({k:v for k,v in add(drive,sensor,power,vac).items() if k!='GH 4-pin'},{"GH 4-pin":1})],[off_drive,off_power],{}),
+ "S3 one merged board, no hub, everything on board": ([add({k:v for k,v in add(drive,sensor,power,vac,on_drive,on_power,on_vac).items() if k!='GH 4-pin'},{"GH 4-pin":1})],[],{}),
 }
-# bare-board footprint used today in the CAD model (ENV, flat boards only, no connectors)
-STD = [(50,70),(70,90),(80,100),(100,160)]
-print(f"{'node':7}{'parts mm2':>10}{'board LxW':>14}{'std board':>12}{'height mm':>11}{'bare mm2':>10}")
-tot=0; totbare=0
-for n,c in N.items():
-    a=sum(P[k][0]*P[k][1]*q for k,q in c.items())
-    bare=sum(P[k][0]*P[k][1]*q for k,q in c.items() if k in sock)
-    area=a*PACK
-    # near-square-ish board with aspect ~1.4
-    w=math.sqrt(area/1.4)+2*EDGE; l=1.4*math.sqrt(area/1.4)+2*EDGE
+STD = [(50,70),(70,90),(80,100),(100,160),(160,200)]
+def area(c): return sum(P[k][0]*P[k][1]*q for k,q in c.items())
+def board(c):
+    a=area(c)*PACK
+    w=math.sqrt(a/1.4)+2*EDGE; l=1.4*math.sqrt(a/1.4)+2*EDGE
     std=min(((s,t) for s,t in STD if max(s,t)>=l and min(s,t)>=w),key=lambda x:x[0]*x[1],default=None)
     h=max(((P[k][2]+SOCKET_H) if k in sock else P[k][2]) for k in c)+1.6
-    print(f"{n:7}{a:10.0f}{l:8.0f}x{w:<5.0f}{str(std):>12}{h:11.1f}{bare:10.0f}")
-    tot+=(std[0]*std[1] if std else l*w); totbare+=bare
-print(f"carriers {tot/100:.0f} cm2 vs bare boards {totbare/100:.0f} cm2")
+    return l,w,std,h
+print(f"PACK={PACK} EDGE={EDGE} OFF={OFF}")
+for name,(boards,offs,extra) in SC.items():
+    print("\n"+name)
+    tb=0
+    for i,c in enumerate(boards):
+        l,w,std,h=board(c)
+        print(f"   carrier {i+1}: parts {area(c)/100:5.1f} cm2 -> {l:4.0f}x{w:3.0f} mm  stock {std}  height {h:4.1f}")
+        tb+=l*w
+    ob=sum(area(o)*OFF for o in offs)+sum(P[k][0]*P[k][1]*q for k,q in extra.items())
+    print(f"   carriers {tb/100:5.0f} cm2 (cut to size) + off-carrier modules and hub {ob/100:4.0f} cm2 = {(tb+ob)/100:5.0f} cm2")

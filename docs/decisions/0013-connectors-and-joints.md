@@ -139,10 +139,23 @@ Part sizes for the ESP32 boards, CAN boards, DRV8874, INA226 and charger come fr
 
 Verdict: the carriers do **not** drop into the R 218 single-level body. Adding them will either grow R or require re-planning where the boards sit. The CAD has not been changed. Owner choices that would reduce the problem:
 1. Accept a larger R (the earlier radius study found R 218 is set by the tall vacuum parts and a few millimetres of margin, so any real area addition grows it).
-2. Merge the drive and sensor carriers into one board (shares the CAN transceiver and the ground and 3.3 V rails).
+2. Merge the drive and sensor carriers into one board (shares edge margin, ground and 3.3 V rails and connectors; **each ESP32 still needs its own CAN transceiver**, because every MCU is its own CAN node. An earlier draft of this line said the transceiver is shared: that was wrong).
 3. Do not put DRV8874s and the INA226/charger on the carrier: mount them on their own screw-terminal breakouts beside the motors.
 4. Use off-the-shelf ESP32 screw-terminal breakout boards in place of perfboard: they plug the DevKit in and expose every pin on a terminal block (smaller and fewer joints).
 5. Drop "plug everything" for the discrete circuits and solder those parts on a small board.
+
+### Scenarios tried (owner, 2026-12-13: options 2+3, and a no-hub merged board)
+
+Same assumptions as above (1.8x packing, 8.5 mm sockets, 3 mm edge). Off-carrier modules count at 1.3x their own area. The bare boards in today's CAD total about 85 cm2.
+
+| Scenario | Carriers (cut to size) | Off-carrier modules and hub | Total | Tallest |
+|---|---|---|---|---|
+| S0 four carriers, hub, everything on board | 238 cm2 | 12 | 250 cm2 | 22 mm |
+| S1 drive+sensor merged; drivers, INA226, charger off the board; hub | 180 cm2 (111x81, 87x64, 69x51) | 44 | 225 cm2 | 22 mm |
+| S2 one merged board, no hub; drivers, INA226, charger off | 159 cm2 (148x107) | 32 | 191 cm2 | 22 mm |
+| S3 one merged board, no hub, everything on board | 218 cm2 (174x126) | 0 | 218 cm2 | 22 mm |
+
+Reading: merging and moving modules off saves 10-24 % against S0, but every scenario is still **2.2-2.9x the bare-board area in the CAD, and all stay about 22 mm tall** (the DevKit on its socket sets the height, not the layout). S2 is the smallest: it drops the hub and its connectors (the bus is copper on the board) and the largest-area modules. It also gives up the owner's hub decision and is one 148 x 107 mm board, which is the hardest to hand-wire and to fit in the body. None of the scenarios removes the height problem.
 
 ## GPIO or USB-C for the Pi's power (owner asked)
 

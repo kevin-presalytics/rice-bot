@@ -111,3 +111,19 @@ def test_auto_and_vision_options():
     assert "--auto" in a and "--no-camera" not in a and a[a.index("--vision-url") + 1].endswith(":9200")
     with pytest.raises(ValidationError):
         RunConfig(vision="remote")
+
+
+@pytest.mark.parametrize("crashes, status", [(1, "succeeded"), (2, "error")])
+def test_a_node_that_crashes_while_building_is_started_once_more(setup, crashes, status):
+    tmp, origin, repo, m = setup
+    exe(tmp / "docker", f"""cd {tmp}
+if [[ $2 == up && $4 == power-node ]]; then echo x >> retries; fi
+started=$(cat retries 2>/dev/null | wc -l)
+if [[ $2 == logs ]]; then
+  [[ $3 == power-node && $started -lt {crashes} ]] || echo "Running /target/release/$3"
+fi
+[[ $2 == ps ]] && ! [[ $6 == power-node && $started -lt {crashes} ]] && echo id
+exit 0
+""")
+    s, log = finish(m, RunConfig())
+    assert s["status"] == status, log

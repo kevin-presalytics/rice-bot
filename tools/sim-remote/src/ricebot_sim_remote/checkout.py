@@ -85,9 +85,14 @@ def containers(step: Step, docker: str, repo: Path, root: Path, project: str, st
     step([docker, "compose", "up", "-d", "--force-recreate", *NODES], root, env)
     end = time.time() + node_timeout
     for node in NODES:
+        retried = False
         while not re.search(rf"Running .*{node}", step([docker, "compose", "logs", node], root, env)):
             if not step([docker, "compose", "ps", "--status", "running", "-q", node], root, env).strip():
-                raise RuntimeError(f"{node} exited while building: see `docker compose -p {project} logs {node}`")
+                if retried:
+                    raise RuntimeError(f"{node} exited while building: see `docker compose -p {project} logs {node}`")
+                # On empty volumes the four nodes unpack into one cargo registry at once, and one can lose.
+                retried = True
+                step([docker, "compose", "up", "-d", node], root, env)
             if time.time() > end:
                 raise RuntimeError(f"{node} was not running after {node_timeout:.0f} s")
             time.sleep(5)

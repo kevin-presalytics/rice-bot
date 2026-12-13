@@ -1,0 +1,25 @@
+
+## Open issues (not fixed; need a decision)
+
+1. **Pi port-cable keep-out (`PiPortCables`) overlaps `BasePlate_FR` (1826.5 mm3, the outer wall) and `Bumper_RO` (73.3 mm3).** The Pi has 105 mm between
+   `WheelWell_R` and the wall but needs about 113 mm (board 85 + 20 mm cable bend + keep-out). A +10 mm shift in Y clears the wall but hits the wheel well
+   (tried, reverted). Options: a cable notch in the wall and bumper, rotate the Pi, shrink `pi_cable_ko`, or R about 266.
+2. **`PiUSBC_PowerCable` keep-out (USB-C feed, ASSUMED 14 x 20 mm bend space) overlaps `RaspberryPi4B` (42.5 mm3) and `BasePlate_FR` (178.3 mm3).** Same cause as 1.
+3. **Airflow minimum 316 mm2 at the bin inlet window (duct C end) vs 350 mm2.** The window cannot be widened: one side is the hung vacuum carrier
+   (`cv_y0`), the other the bin front wall, and the height is set by the flat duct.
+4. **`BasePlate_FC` is two solids in one tile.** The 25 x 218 x 4 mm front deck strip (x 17..42) is cut off from the rest of the tile by the wheel wells and nozzle
+   opening. It prints as a second island and `validate_parts` flags it (shape). A strap at its ends would hit the wheels (tried: strap at x 23.5..35.5 overlaps
+   the wheel by 55-140 mm3; the strip is only 8 mm wider than the wheel radius). Options: make the strip its own printed part, or fix it to the bumper rail.
+
+## ASSUMED values (every one needs a datasheet or a measurement before ordering)
+
+- Carrier boards: `stack` 111 x 81 mm (two 1.6 mm perfboards, z 24.95..69.15 incl. modules), `carvac` 69 x 51 mm, CAN hub 40 x 30 x 10 mm, perfboard FR4 mass, riser length 22.5 mm (not a stock length).
+- Module and connector envelopes on the carriers (XT30/XT60, JST-XH 2/3/4/6/8, JST-GH 4, 5.08 mm screw terminals, female headers, discretes) and their masses.
+- USB-C power feed: `pi_usbc_from_end` 11.2, `pi_usbc_ko_w` 14, `pi_usbc_ko_d` 20 mm.
+- CAN stubs: routing = Manhattan path + 20 mm slack (`can-stubs.json`): Port1-Lower 279.4, Port2-Lower 279.3, Port3-Upper 293.0, Port4-Vac 104.5, Port5-CANable 261.1 mm (all <= 300; worst margin 7 mm).
+- Hung boards sit at `hang_z` 69.1 (the layout search used 71.0); the carrier stack top is 71.15 (2 mm taller than the search).
+- Caster screws are PT pilots flush in islands inside the stack pocket; the screw length must not protrude into the board region. Stack screws (M2 x 6) go through the 4 mm deck, engagement 4, tip protrudes about 0.4 mm.
+- Riser hardware: 4 x M2 female-female 22.5 mm standoff, 8 x M2 x 6 screws.
+- Ports group (power switch y -205, charge jack y -180) hand-placed; search result unusable.
+- CANable hangs edge-on between two printed rails with 4 snap lips. Qi board moved 100 mm (x 8.15, y 171.49). E-stop face follows the D-outline formula.
+- Inherited from the single-level model: wheel diameter 68, shoulder screw D4 and spring sizes (PLACEHOLDER), `cup_cable_*` (PLACEHOLDER).

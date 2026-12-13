@@ -7,25 +7,25 @@ import os
 import FreeCAD as App, FreeCADGui as Gui, TechDrawGui
 doc = App.getDocument("rice_bot_carriers")
 ROOT = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad"
-B = ROOT + "/alt-single-level/drawings/build/"
-DATE = "2026-12-02"
+B = ROOT + "/alt-carriers/drawings/build/"
+DATE = "2026-12-13"
 COMMON = {"creator": "Rice-Bot CAD (FC 1.1.3)", "approval_person": "-", "legal_owner_1": "", "legal_owner_2": "", "legal_owner_3": "",
           "legal_owner_4": "", "language_code": "EN", "general_tolerances": "-", "date_of_issue": DATE, "revision_index": "A"}
 nb = len([f for f in os.listdir(B) if f.startswith("bom-") and f.endswith(".svg")])
-SPEC = {"exploded": ("SL_Exploded_Drawing", "A3_RiceBot_NoProjection.svg", "exploded-drawing",
-                     dict(title="Rice-Bot SL - Exploded assy", document_type="Exploded assembly, isometric",
-                          drawing_number="RB-SL-DRW-001", sheet_number="1 / 1", part_material="see BOM", scale="see note"))}
-SPEC["envelope"] = ("SL_Envelope_Drawing", "A3_RiceBot_ThirdAngle.svg", "envelope-drawing",
-                    dict(title="Rice-Bot SL - Envelope", document_type="Envelope drawing, third-angle", drawing_number="RB-SL-DRW-002",
+SPEC = {"exploded": ("CA_Exploded_Drawing", "A3_RiceBot_NoProjection.svg", "exploded-drawing",
+                     dict(title="Rice-Bot R258 - Exploded assy", document_type="Exploded assembly, isometric",
+                          drawing_number="RB-CA-DRW-001", sheet_number="1 / 1", part_material="see BOM", scale="see note"))}
+SPEC["envelope"] = ("CA_Envelope_Drawing", "A3_RiceBot_ThirdAngle.svg", "envelope-drawing",
+                    dict(title="Rice-Bot R258 - Envelope", document_type="Envelope drawing, third-angle", drawing_number="RB-CA-DRW-002",
                          sheet_number="1 / 1", part_material="-", scale="1 : 2.5 (iso 1 : 5)"))
 for k in range(1, nb + 1):
-    SPEC["bom-%d" % k] = ("SL_BOM_Sheet_%d" % k, "A3_RiceBot_NoProjection.svg", "bom-sheet-%d" % k,
-                          dict(title="Rice-Bot SL - BOM", document_type="BOM (from the CAD model)",
-                               drawing_number="RB-SL-DRW-003", sheet_number="%d / %d" % (k, nb), part_material="see Material column", scale="-"))
+    SPEC["bom-%d" % k] = ("CA_BOM_Sheet_%d" % k, "A3_RiceBot_NoProjection.svg", "bom-sheet-%d" % k,
+                          dict(title="Rice-Bot R258 - BOM", document_type="BOM (from the CAD model)",
+                               drawing_number="RB-CA-DRW-003", sheet_number="%d / %d" % (k, nb), part_material="see Material column", scale="-"))
 name, tpl, base, fields = SPEC[PAGE]
-grp = doc.getObject("SL_Drawings")
+grp = doc.getObject("CA_Drawings")
 if grp is None:
-    grp = doc.addObject("App::DocumentObjectGroup", "SL_Drawings"); grp.Label = "Drawings"
+    grp = doc.addObject("App::DocumentObjectGroup", "CA_Drawings"); grp.Label = "Drawings"
 pg = doc.getObject(name)
 if pg is None:
     pg = doc.addObject("TechDraw::DrawPage", name)
@@ -47,7 +47,7 @@ sym.X, sym.Y = 210.0, 148.5
 doc.recompute()
 pg.ViewObject.doubleClicked()
 for i in range(30): Gui.updateGui()
-out = ROOT + "/alt-single-level/drawings/" + base
+out = ROOT + "/alt-carriers/drawings/" + base
 TechDrawGui.exportPageAsPdf(pg, out + ".pdf")
 TechDrawGui.exportPageAsSvg(pg, out + ".svg")
 doc.save()

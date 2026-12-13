@@ -19,6 +19,7 @@ except Exception:
 P = lambda a: float(getattr(doc.Params.get(a), "Value", doc.Params.get(a)))
 exec(open(ROOT + "/scripts/bom_items_sl.py").read())
 BOM = json.load(open(OUT + "/bom.json"))
+PRINTED[:] = [r[1] for r in BOM["rows"] if r[3] == "printed"]
 FONT = "osifont, DejaVu Sans, sans-serif"
 ONLY = os.environ.get("Y_ONLY", "envelope,exploded,bom").split(",")
 
@@ -140,8 +141,11 @@ lid_top = SH["Lidar_C1"].BoundBox.ZMax
 scan = P("lidar_base_z") + P("lidar_scan_offset")
 tk = P("toe_kick_height")
 caster_x = P("caster_x")
-exec(open(ROOT + "/scripts/physics_report.py").read().replace('doc = App.getDocument("rice_bot_carriers")', ''), globals())
-mt, cg = PHYS[1], PHYS[2]
+if "envelope" in ONLY:
+    exec(open(ROOT + "/scripts/physics_report.py").read().replace('doc = App.getDocument("rice_bot_carriers")', ''), globals())
+    mt, cg = PHYS[1], PHYS[2]
+else:
+    _v = json.load(open(OUT + "/envelope-values.json")); mt, cg = _v["mass"], V(*_v["com"])
 VAL = dict(length=bb_all.XLength, x_front=bb_all.XMax, x_rear=bb_all.XMin, width=bb_all.YLength, height=bb_all.ZMax, top_plate=top_top,
            lidar_top=lid_top, scan=scan, toe_kick=tk, track=track, wheel_d=wheel.ZLength, plate_under=plate_under, strap_under=strap_under,
            nozzle_gap=nozzle_lip, wheelbase=-caster_x, mass=mt, com=(round(cg.x, 1), round(cg.y, 1), round(cg.z, 1)), R=R)
@@ -211,7 +215,7 @@ def envelope():
     N = ["NOTES",
          ("1. Dimensions in mm, third-angle projection, scale 1 : 2.5 (iso 1 : 5). Frame: ROS base_footprint (origin on the floor", 0),
          ("under the axle midpoint; +X forward, +Y left, +Z up). Every value is measured on the model (y_drawings.py prints them).", 1),
-         ("2. Single-level layout: body %.1f x %.1f, inside the R%.0f turning circle about the axle midpoint (front flat at X %.0f)." % (bb_all.XLength, bb_all.YLength, R, bb_all.XMax), 0),
+         ("2. Carriers layout (R 258, width 516): body %.1f x %.1f, inside the R%.0f turning circle about the axle midpoint (front flat at X %.0f)." % (bb_all.XLength, bb_all.YLength, R, bb_all.XMax), 0),
          ("3. Height %.1f (lidar top). Everything else <= %.1f (top plate), %.1f below the laser plane Z %.1f." % (lid_top, top_top, scan - top_top, scan), 0),
          ("4. Toe kick %.1f high x 101.6 deep (4 in): the whole robot fits under it, lidar %.1f below." % (tk, tk - lid_top), 0),
          ("5. Mass %.0f g (physics_report); CoM (%.1f, %.1f, %.1f) marked; %.0f %% of the weight on the drive wheels." % (mt, cg.x, cg.y, cg.z, 100 * (1 - cg.x / caster_x)), 0),
@@ -241,11 +245,12 @@ def place(n, holder, s):
     elif n == "FilterSheet": t = V(0, 120, 60)
     elif n in ("ToFMount_R", "ToF_Cliff_R"): t = V(0, 0, -50)
     elif n in ("RiserDuct", "FanBox", "Bin"): t = V(0, 0, 170)
+    elif n.startswith(("CarrierLower", "CarrierUpper", "Riser_", "CanHub")): t = V(0, 0, 90)
     elif n in BUMP: t = V(120, 0, 0)
     elif n.startswith("SeamStrap"): t = V(-330, 0, -60)
     elif n == "Lidar_C1": t = V(0, 0, 190)
     elif n in ("LidarCup", "CameraBoard", "CameraLens") or holder == "Camera_IMX219": t = V(0, 0, 110)
-    elif n.startswith(("TopPlate", "BinHatch")) or n in HANG:
+    elif n.startswith(("TopPlate", "BinHatch", "CarrierVac")) or n in HANG:
         s = s.copy(); s.transformShape(FLIP); t = V(0, TOP_DY, TOP_DZ)
     elif n.startswith("BasePlate") or n in BASE: t = V(0, 0, 0)
     else: t = V(0, 0, 60)
@@ -294,8 +299,8 @@ def exploded():
             if not occluded(c, n): return c, True
         return cands[0], False
     MAJOR = [("B01", "RaspberryPi4B"), ("B02", "JetsonNano"), ("B03", "CANable2"), ("B04", "Lidar_C1"), ("B05", "LidarUSBAdapter"), ("B06", "CameraLens"),
-             ("B07", "IMU_ICM42688"), ("B08", "ToF_Cliff_L"), ("B09", "BumperSwitch_L"), ("B10", "SensorNode_ESP32C6"), ("B11", "VacuumNode_ESP32C6mini"),
-             ("B12", "DriveNode_SN65HVD230"), ("B13", "MotorCan_L"), ("B15", "Wheel_L@DriveUnit_R"), ("B16", "Caster"), ("B17", "DRV8874_L"),
+             ("B07", "IMU_ICM42688"), ("B08", "ToF_Cliff_L"), ("B09", "BumperSwitch_L"), ("B10", "CarrierLower_Board"), ("B11", "CarrierVac_Board"),
+             ("B12", "CanHub"), ("B13", "MotorCan_L"), ("B15", "Wheel_L@DriveUnit_R"), ("B16", "Caster"), ("B17", "DRV8874_L"),
              ("B18", "WS7040_Blower"), ("B19", "WS7040_Driver"), ("B20", "FilterSheet"), ("B21", "Battery_4S_LFP"), ("B22", "Charger25Click"),
              ("B23", "QiReceiverBoard"), ("B24", "INA226"), ("B25", "D36V50F5_A"), ("B26", "D36V28F5"), ("B27", "EStop_Head"), ("B28", "Relay_Socket"), ("B29", "FuseBlock")]
     items = [("P%02d" % (i + 1), n) for i, n in enumerate(PRINTED)] + MAJOR
@@ -326,7 +331,7 @@ def exploded():
     # two-column item table, all BOM rows
     rows = [(r[0], r[1], r[2]) for r in BOM["rows"]]
     half = (len(rows) + 1) // 2
-    X0, CW, YT, RH = 268.0, 71.0, 14.0, 4.3
+    X0, CW, YT, RH = 268.0, 71.0, 14.0, 3.4
     for c in range(2):
         xc = X0 + c * CW
         pe.line(xc, YT, xc + CW, YT, 0.3); pe.text(xc + 1, YT + 3.1, "Item", 2.3, bold=True); pe.text(xc + 9, YT + 3.1, "Name (qty)", 2.3, bold=True)
@@ -336,7 +341,7 @@ def exploded():
             pe.line(xc, y, xc + CW, y, 0.1 if i else 0.3)
             t = nm + (" (x%d)" % q if q > 1 else "")
             if len(t) > 55: t = t[:54] + "~"
-            pe.text(xc + 1, y + 3.1, it, 2.1); pe.text(xc + 9, y + 3.1, t, 2.1)
+            pe.text(xc + 1, y + 2.5, it, 1.8); pe.text(xc + 9, y + 2.5, t, 1.8)
         yb = YT + RH * (len(chunk) + 1)
         pe.line(xc, yb, xc + CW, yb, 0.3)
         for xx in (xc, xc + 8, xc + CW): pe.line(xx, YT, xx, yb, 0.18)
@@ -353,7 +358,7 @@ def bom_sheets():
     pages = [R_[i:i + PER] for i in range(0, len(R_), PER)]
     for k, chunk in enumerate(pages):
         pb = Page(); xs = [22.0]
-        pb.text(22, 17.0, "BILL OF MATERIALS - Rice-Bot single-level alternative (sheet %d / %d). Masses from the model's Physics properties." % (k + 1, len(pages)), 3.0, bold=True)
+        pb.text(22, 17.0, "BILL OF MATERIALS - Rice-Bot carriers variant R 258 / 516 mm width (sheet %d / %d). Masses from the model's Physics properties." % (k + 1, len(pages)), 3.0, bold=True)
         for _, _, w in COLS: xs.append(xs[-1] + w)
         for j, (h, _, w) in enumerate(COLS): pb.text(xs[j] + 1, y0 + 4.2, h, 2.6, bold=True)
         pb.line(xs[0], y0, xs[-1], y0, 0.35); pb.line(xs[0], y0 + rh, xs[-1], y0 + rh, 0.35)

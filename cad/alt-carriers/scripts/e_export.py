@@ -2,7 +2,7 @@
   ~/Apps/FreeCAD_1.1.3-Linux-x86_64-py311.AppImage freecadcmd cad/alt-carriers/scripts/e_export.py
 exports/stl/<Part>.stl   in the print orientation (PrintRotation), on Z = 0, centred; deflection 0.05 mm / 0.2 rad (as the master)
 exports/step/<Part>.step in the assembly position (base_footprint frame, mm)
-exports/step/rice-bot-single-level-assembly.step  every printed part + every bought-part envelope (drive units included)
+exports/step/rice-bot-carriers-assembly.step  every printed part + every bought-part envelope (drive units included)
 exports/print-list.md    from the model + validate-parts-report.txt (run vp_headless.py first)
 """
 import os, re
@@ -23,8 +23,8 @@ def walk(g_):
         elif c.TypeId in ("App::Part", "App::Link"): objs.append(c)
         elif hasattr(c, "Shape") and c.Shape.Solids: objs.append(c)
 walk(doc.Envelopes)
-Import.export(objs, EXPD + "/step/rice-bot-single-level-assembly.step")
-print("assembly STEP objects", len(objs), os.path.getsize(EXPD + "/step/rice-bot-single-level-assembly.step") // 1024, "kB")
+Import.export(objs, EXPD + "/step/rice-bot-carriers-assembly.step")
+print("assembly STEP objects", len(objs), os.path.getsize(EXPD + "/step/rice-bot-carriers-assembly.step") // 1024, "kB")
 # print list
 vp = {}
 for ln in open(ROOT + "/validate-parts-report.txt"):

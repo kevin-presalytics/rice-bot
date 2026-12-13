@@ -17,7 +17,7 @@ MAIN_PROJECT, REF_PROJECT = "ricebot", "ricebot-ref"
 NODES = ["drive-node", "sensor-node", "vacuum-node", "power-node"]
 SERVICES = ["sim", "pi", "jetson", *NODES]
 # What a branch run needs from the main checkout's .env; nothing else (in particular not the sim server's token).
-ENV_KEYS = ("ROS_BASE", "RENDER_GID", "RICEBOT_VISION_TOKEN")
+ENV_KEYS = ("ROS_BASE", "RENDER_GID", "NVIDIA_VISIBLE_DEVICES", "RICEBOT_VISION_TOKEN")
 # A change to one of these means the images must be rebuilt.
 IMAGE_INPUTS = ("compose.yaml", "src/modules/ros/Dockerfile", "src/modules/ros/rust-toolchain.toml",
                 "src/modules/firmware/Dockerfile", "src/modules/firmware/rust-toolchain.toml",

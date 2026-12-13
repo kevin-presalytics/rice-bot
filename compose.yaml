@@ -51,6 +51,10 @@ x-ros: &ros
     SIM_WIRE_DIR: /run/ricebot/sim-wires
     DISPLAY: ${DISPLAY:-:0}
     QT_X11_NO_MITSHM: "1"
+    # Gazebo renders the camera on the GPU. An NVIDIA host (the Jetson Orin) needs these for the nvidia
+    # container runtime: set NVIDIA_VISIBLE_DEVICES=all in .env. "void" leaves other hosts as they are.
+    NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-void}
+    NVIDIA_DRIVER_CAPABILITIES: all
   volumes:
     - ./src:/workspace/src                  # live source (overlays the copy baked into the image)
     - /tmp/.X11-unix:/tmp/.X11-unix:rw

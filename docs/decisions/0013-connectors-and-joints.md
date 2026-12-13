@@ -124,6 +124,26 @@ Our bus already uses the DroneCAN pinout (5 V, CAN_H, CAN_L, GND), so these fit 
 1. Which hub (Holybro powered, TBS Lucid, Matek, passive Arbutus), and its power source? Decide after checking the CAD layout for the 0.3 m stub limit.
 2. Crimper purchase: XT30 needs none (solder cups); JST-XH and JST-GH need their crimpers (the BOM budgets pre-crimped GH cables only).
 
+## Sizing pass (2026-12-13, `hardware/wiring/carrier_sizing.py`)
+
+Part sizes for the ESP32 boards, CAN boards, DRV8874, INA226 and charger come from the CAD envelopes. Connector sizes, the INA180 and fan-FET boards, the 8.5 mm socket height and the 1.8x packing factor (keep-outs, routing, solder tails) are **assumed** and must be verified before ordering.
+
+| Node | Part area | Carrier needed | Nearest stock perfboard | Height above carrier (sockets) |
+|---|---|---|---|---|
+| Drive | 27.6 cm2 | ~89 x 66 | 70 x 90 | ~22 mm |
+| Sensor | 21.9 cm2 | ~80 x 59 | 70 x 90 | ~22 mm |
+| Power | 44.3 cm2 | ~112 x 81 | 100 x 160 | ~22 mm |
+| Vacuum | 15.7 cm2 | ~69 x 51 | 70 x 90 | ~18 mm |
+
+**Total about 349 cm2 on stock boards (about 270 cm2 if cut to the sizes above), against about 85 cm2 for the bare boards in the single-level CAD today (4x), and 18-22 mm tall against about 12 mm available for the boards that hang under the top plate (z 57-69).**
+
+Verdict: the carriers do **not** drop into the R 218 single-level body. Adding them will either grow R or require re-planning where the boards sit. The CAD has not been changed. Owner choices that would reduce the problem:
+1. Accept a larger R (the earlier radius study found R 218 is set by the tall vacuum parts and a few millimetres of margin, so any real area addition grows it).
+2. Merge the drive and sensor carriers into one board (shares the CAN transceiver and the ground and 3.3 V rails).
+3. Do not put DRV8874s and the INA226/charger on the carrier: mount them on their own screw-terminal breakouts beside the motors.
+4. Use off-the-shelf ESP32 screw-terminal breakout boards in place of perfboard: they plug the DevKit in and expose every pin on a terminal block (smaller and fewer joints).
+5. Drop "plug everything" for the discrete circuits and solder those parts on a small board.
+
 ## GPIO or USB-C for the Pi's power (owner asked)
 
 USB-C is more reliable. It is the Pi's intended input, a polarised connector rated for the 3 A the Pi 4 is specified for, and it seats firmly. The GPIO route uses 0.1 inch header pins and Dupont-style crimps (about 1 A each, from memory, no lock), which can work loose under vibration, are not polarised (a reversed plug on pin 2/4 can destroy the Pi), and bypass the Pi's own input protection. Cost of USB-C: a USB-C plug cable from the converter's output (cut-and-solder pigtail, or a plug-to-bare-wire cable), and a check that the voltage at the Pi stays above its under-voltage limit with the cable's drop (to verify on the bench, HV-series test). **Decided (owner, 2026-12-13): USB-C**, with the converter output on a screw terminal feeding a short cable.

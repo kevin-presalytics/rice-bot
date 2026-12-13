@@ -71,7 +71,7 @@ All ratings below are **recalled from the vendors' published series data and mus
 | 11 | Blower PWM, tach, EN | mA | **JST-XH 3-pin** | |
 | 12 | LED floor light | < 1 A | **JST-XH 2-pin** | |
 | 13 | Buck converters, in and out | 5.5 A | **screw terminals on the board, or a Micro-Fit pigtail** | the Pi's 5 V feed is a separate open question (see below) |
-| 14 | CAN bus (5 V, H, L, GND) | < 1 A | **JST-GH 4-pin** (decided) | |
+| 14 | CAN bus (5 V, H, L, GND) | < 1 A | **JST-GH 4-pin** (decided). Proposed: via an off-the-shelf 4-5 port hub (star) instead of IN/OUT daisy-chaining | see hub section |
 | 15 | Sensors: IMU (SPI, 7 wires), ToF x2 (I2C+XSHUT) | mA | **JST-SH or JST-GH** (Qwiic/Stemma-style) cables, one per sensor | the IMU is rigid-mounted: its cable must not pull on it |
 | 16 | Bumper switches, wheel-drop, wake button | mA | **JST-XH 2-pin** | |
 | 17 | Qi receiver | up to ~1.5 A | **JST-XH 2-pin or Micro-Fit** | |
@@ -89,30 +89,31 @@ All ratings below are **recalled from the vendors' published series data and mus
 | B. The rule above: plug at boundaries and for anything serviced; sockets for modules; solder only inside the carrier boards | Was the recommendation; the owner went further to A |
 | C. Solder everything, plug only the battery and the bus | Cheapest and smallest, but no way to swap a motor, the fan or a sensor without a soldering iron; flexing cables break at solder joints |
 
-## Central CAN board (owner asked 2026-12-13)
+## Central CAN hub (owner asked 2026-12-13: "you should be able to get one off the shelf")
 
-Today each of the four nodes is a separate ESP32 + SN65HVD230 pair placed near its loads, joined by a JST-GH daisy chain: 4 bus cables and 8 bus connectors (an IN and an OUT on each node), plus a 5 V and ground tap on each node.
+Yes, for the **bus wiring**. Off-the-shelf JST-GH CAN hubs exist (found 2026-12-13; specs to verify on the vendor page before ordering):
 
-**Idea:** put the four ESP32 sockets, four transceivers, the 5 V logic input and the bus termination on one perfboard ("main board"). The CAN bus becomes copper on that board. Loads connect with the connectors in the schedule, brought to the board edge.
+| Hub | Ports | Per-port / total | Input | Notes |
+|---|---|---|---|---|
+| Holybro 4-Port Powered CAN Hub | 4 x JST-GH | 1.0 A at 5.2 V per port, 3 A total | 2S-12S on an XT30 | has its own step-down supply; not a terminator |
+| TBS Lucid DroneCAN Splitter | 5 x JST-GH | 1.5 A per port, 4 A total | 3S-12S | BEC |
+| Matek CANPDB | 4 x JST-GH | 1 A per port, 4 A total | BEC | |
+| Arbutus I2C/CAN breakout hub | 5 x JST-GH + pad | not stated | none | passive, assembled |
 
-| | Separate nodes (today) | Central main board |
-|---|---|---|
-| Bus connectors | 8 JST-GH + 4 cables | 0 on the bus. One JST-GH to the CANable |
-| Termination, 5 V, ground | touched on 4 boards, 120 ohm removed on 2 | once, on one board |
-| Servicing | swap a node, re-plug 2 bus cables | swap a module in its socket; one board to unscrew |
-| Load wiring | short, each node beside its loads | longer: every load cable runs to one place |
-| Noise | motor and fan current stay near their own node | motor and fan cables run beside logic and the IMU's SPI lines |
-| Failure | one node dies: the others keep talking | one board hit by a short or a spill: everything is lost |
-| Build effort | four small perfboards | one large perfboard, harder to hand-wire |
-| Fits ADR 0006 and firmware | yes | yes (each MCU is still its own CAN node, so firmware is unchanged) |
+Our bus already uses the DroneCAN pinout (5 V, CAN_H, CAN_L, GND), so these fit without rewiring. Each ESP32 draws well under 1 A (to verify for the power node with Wi-Fi on).
 
-**Recommendation:** use a central board for the **three DevKit nodes (drive, sensor, power) and the vacuum SuperMini if the CAD layout allows**, with the bus on the board. Keep the *IMU breakout off the board*, rigid on its own mount near the centre of rotation, connected by a short cable. Keep the motor drivers (DRV8874) as sockets on the same board only if the XT30 motor cables are short; otherwise put them beside the motors. This removes the whole bus daisy chain and makes the board the single place for termination, 5 V and ground.
+**What it changes.** Each node needs one JST-GH connector instead of an IN and an OUT, and the 4 daisy-chain cables become 5 short cables to the hub (4 nodes + the CANable). Topology goes from a daisy-chained line to a star. A powered hub could also replace the separate 5 V logic converter (Pololu D36V28F5, BOM 6.9), if its input range accepts the 10-14.6 V LiFePO4 pack (to verify).
 
-**Not yet checked:** whether the four DevKits (about 51 x 25 mm each, to verify) plus sockets and connectors fit a perfboard that fits the single-level CAD, and how long the cables to the front sensors and the rear fan become. That needs the CAD layout; I have not looked.
+**What it does not do.** It does not host the ESP32s or transceivers (I found no off-the-shelf board that does), so each node still has its own carrier board with the ESP32 and SN65HVD230 on sockets. The earlier idea of one big main board stays an option but is no longer needed to remove the daisy-chain connectors.
+
+**Checks before choosing.**
+1. A star is not a line. Stubs from the hub to each node must be short at 500 kbit/s, and the 120 ohm termination goes at the two ends of the longest path, not automatically at the CANable and the vacuum node. Stub length limits are in the DroneCAN hardware recommendations (https://dronecan.github.io/Specification/8._Hardware_design_recommendations); not yet read in detail.
+2. A hub is one more point of failure: if it dies, the whole bus is down (a daisy chain has the same property at a node).
+3. Hub power: whether to use the hub's built-in supply or keep our own 5 V converter feeding the bus.
 
 ## Open questions for the owner
 
-1. Central main board as recommended (needs a CAD fit check), or keep four separate nodes?
+1. Add an off-the-shelf CAN hub (star topology, one GH connector per node), or keep the daisy chain?
 2. Pi 5 V feed: GPIO pins or USB-C (see below). Recommendation: USB-C.
 3. Crimper purchase: the XT30 needs none (solder cups), JST-XH and JST-GH need their crimpers (the BOM budgets pre-crimped GH cables only).
 

@@ -3,3 +3,5 @@ intentional,EStop_Body,Envelopes/Power,EStopPanel,Printed/Printed_Power,675.54,p
 intentional,WS7040_Blower,Envelopes/Vacuum,WS7040_Outlet,Envelopes/Vacuum,9065.28,same bought assembly (blower volute + outlet stub)
 keep-out,PiPortCables,KeepOuts,BasePlate_FR,Printed/Chassis,1826.54,
 keep-out,PiPortCables,KeepOuts,Bumper_RO,Printed/Upper,73.29,
+keep-out,PiUSBC_PowerCable,KeepOuts,RaspberryPi4B,Envelopes/Compute,42.48,
+keep-out,PiUSBC_PowerCable,KeepOuts,BasePlate_FR,Printed/Chassis,178.28,

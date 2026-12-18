@@ -51,7 +51,7 @@ def build(piece):
                 led = [("%s_y - %s_W / 2 - fit_clear" % (k, k), "%s_y - %s_W / 2 + ledge_w" % (k, k)), ("%s_y + %s_W / 2 - ledge_w" % (k, k), "%s_y + %s_W / 2 + fit_clear" % (k, k))]
                 rr = [("%s_x - %s_L / 2" % (k, k), "%s_x + %s_L / 2" % (k, k), p, q) for p, q in led]
             feat_pad(b, nm + "Ledges", "plate_top_z", "%s_z - plate_top_z" % k, rects(*rr))
-    sp = ("stk_x0 - 40.5", "stk_x0 + 40.5", "stk_y0", "stk_y0 + 111")
+    sp = ("stk_x0 - stk_lo_W / 2", "stk_x0 + stk_lo_W / 2", "stk_y0", "stk_y0 + stk_lo_L")
     # wells, nozzle opening, Qi pocket, stack pocket (cuts may span tiles)
     def cut(nm, r4, **kw):
         if cut_overlap(t, r4): feat_pocket(b, nm, "plate_top_z", None, rects(r4), through=True)

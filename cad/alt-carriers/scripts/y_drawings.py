@@ -227,7 +227,7 @@ def envelope():
     pg.save(OUT + "/envelope.svg"); print("envelope.svg written")
 
 # ------------------------------------------------------------------ exploded assembly
-HANG = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "SensorNode_ESP32C6",
+HANG = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "FET_Fan", "INA180_Fan", "SensorNode_ESP32C6",
         "SensorNode_SN65HVD230", "VacuumNode_ESP32C6mini", "VacuumNode_SN65HVD230", "QiReceiverBoard", "WS7040_Driver"}
 BASE = {"ArmBracket_L", "ArmBracket_R", "ToFMount_L", "ToFMount_R", "ToF_Cliff_L", "ToF_Cliff_R", "SwitchMount_L", "SwitchMount_R",
         "BumperSwitch_L", "BumperSwitch_R", "BumperSwitchLever_L", "BumperSwitchLever_R", "BumperGuide_L", "BumperGuide_R", "Caster"}

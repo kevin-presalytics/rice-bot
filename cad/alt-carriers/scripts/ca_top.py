@@ -5,7 +5,7 @@ exec(open(D + "ca_tiles.py").read())
 FC_ = "fit_clear"
 SCREW_PTS = lambda: PILLARS() + POSTS() + [("cup_ear_x0", "cup_ear_y"), ("cup_ear_x0", "-cup_ear_y"), ("cup_ear_x1", "cup_ear_y"), ("cup_ear_x1", "-cup_ear_y")]
 NOLIP = ()
-RIBH = {"IMU": "imu_H", "INA226": "ina226_H", "QiBoard": "qi_board_H", "FanDriver": "fan_driver_H", "Charger": "charger_H", "DRV_L": "drv_pcb_t", "DRV_R": "drv_pcb_t"}
+RIBH = {"IMU": "imu_H", "INA226": "ina226_H", "QiBoard": "qi_board_H", "FanDriver": "fan_driver_H", "Charger": "charger_H", "FanFET": "fanfet_H", "INA180": "ina180_H", "DRV_L": "drv_pcb_t", "DRV_R": "drv_pcb_t"}
 def build(piece):
     t = tile_exprs(piece); xa, xb, ya, yb = t; a = tnum(t)
     b = new_body("TopPlate_" + piece, G, "Printed PETG top plate tile %s (R 258 variant): top face = highest part below the lidar scan plane; hanging boards and carriers on its underside; "
@@ -31,6 +31,9 @@ def build(piece):
             feat_pocket(b, "HatchOpening" + tag, "top_plate_top", None, rects(f(FC_)), through=True)
     gr = [("nano_grille_x0 + %d * (grille_slot + grille_rib)" % i, "nano_grille_x0 + %d * (grille_slot + grille_rib) + grille_slot" % i, "nano_grille_y0", "nano_grille_y1") for i in range(4)]
     if all(cut_overlap(t, g) for g in gr): feat_pocket(b, "NanoGrille", "top_plate_top", None, rects(*gr), through=True)
+    # relief in the plate underside over the power DevKit (its top is 0.55 mm above the plate underside with the 3 mm underside clearance)
+    rl = ("stk_rel_xa", "stk_rel_xb", "stk_rel_ya", "stk_rel_yb")
+    if cut_overlap(t, rl): feat_pocket(b, "StackRelief", "top_plate_bot", "stk_rel_d", rects(rl), reversed=True)
     # hanging mounts
     pi = pts_on(t, PI_ROT_UP, 3.4)
     if pi:

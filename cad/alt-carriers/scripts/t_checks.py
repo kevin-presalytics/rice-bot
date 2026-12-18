@@ -167,9 +167,9 @@ for bd in ("D36V50F5_A", "D36V50F5_B", "D36V28F5"):
     ok_m &= check_holes_u(bd, "TopPlate_", (2.1, 2.3), P("st_m2_pilot"))
 cst = [(P("caster_x"), s * P("caster_hole_pitch") / 2) for s in (1, -1)]
 ok_m &= check_holes_u("Caster", "BasePlate_", None, P("st_m2_pilot"), cst)
-cvh = [(P("cv_x0") + a, P("cv_y0") + b) for a in (3.5, 65.5) for b in (3.5, 47.5)]
+cvh = [(P("cv_x0") + a, P("cv_y0") + b) for a in (2.54, P("cv_L") - 2.54) for b in (2.54, P("cv_W") - 2.54)]
 ok_m &= check_holes_u("CarrierVac_Board", "TopPlate_", None, P("st_m2_pilot"), cvh)
-stk = [(P("stk_x0") - v, P("stk_y0") + u) for u in (3, 108) for v in (-37.5, 37.5)]
+stk = [(P("stk_x0") - v, P("stk_y0") + u) for u in (P("stk_lo_L") - 12.7, P("stk_lo_L") - 109.22) for v in (2.54 - P("stk_lo_W") / 2, 83.82 - P("stk_lo_W") / 2)]
 ok_m &= check_holes_u("CarrierLower_Board", "BasePlate_", None, P("st_m2_pilot"), stk)
 ok_m &= check_holes_u("CanHub", "BasePlate_", None, P("st_m2_pilot"), [(P("hub_x") + s * 16.5, P("hub_y")) for s in (1, -1)])
 lh = [(P("lidar_x") + a * P("lidar_hole_sq") / 2, b * P("lidar_hole_sq") / 2) for a in (1, -1) for b in (1, -1)]
@@ -185,7 +185,7 @@ def tile_of(prefix, bb):
         o = doc.getObject(prefix + t_); b = o.Shape.BoundBox
         if b.XMin - 0.5 <= bb.Center.x <= b.XMax + 0.5 and b.YMin - 0.5 <= bb.Center.y <= b.YMax + 0.5: return o
 CR = {"Relay_Socket": "BasePlate_", "FuseBlock": "BasePlate_", "IMU_ICM42688": "TopPlate_", "INA226": "TopPlate_", "QiReceiverBoard": "TopPlate_",
-      "WS7040_Driver": "TopPlate_", "DRV8874_L": "TopPlate_", "DRV8874_R": "TopPlate_", "Charger25Click": "TopPlate_", "CANable2": "TopPlate_", "LidarUSBAdapter": "BasePlate_"}
+      "WS7040_Driver": "TopPlate_", "FET_Fan": "TopPlate_", "INA180_Fan": "TopPlate_", "DRV8874_L": "TopPlate_", "DRV8874_R": "TopPlate_", "Charger25Click": "TopPlate_", "CANable2": "TopPlate_", "LidarUSBAdapter": "BasePlate_"}
 fc = P("fit_clear")
 for bd, pre in CR.items():
     bb = doc.getObject(bd).Shape.BoundBox; body = tile_of(pre, bb); bs = body.Shape
@@ -203,7 +203,7 @@ for bd, pre in CR.items():
     MNT.append((bd, body.Name, len(g), "cradle / rails, probes at Z %.1f" % z, "OK (gaps %s)" % ", ".join("%s %.2f" % (k, v) for k, v in g.items()) if not bad else
                 "gaps %s" % ", ".join("%s %s" % (k, "none" if v is None else "%.2f" % v) for k, v in g.items())))
 # snap lips at both ends of the long axis of every hole-less hanging board (fastening rule 3)
-SNAPS = {"IMU_ICM42688": ("x", -1), "INA226": ("x", -1), "QiReceiverBoard": ("x", -1), "WS7040_Driver": ("x", -1), "DRV8874_L": ("x", -1), "DRV8874_R": ("x", -1), "Charger25Click": ("y", -1)}
+SNAPS = {"IMU_ICM42688": ("x", -1), "INA226": ("x", -1), "QiReceiverBoard": ("x", -1), "WS7040_Driver": ("x", -1), "FET_Fan": ("x", -1), "INA180_Fan": ("x", -1), "DRV8874_L": ("x", -1), "DRV8874_R": ("x", -1), "Charger25Click": ("y", -1)}
 for bd, (ax, up) in SNAPS.items():
     bb = doc.getObject(bd).Shape.BoundBox; bs = tile_of("TopPlate_", bb).Shape; hits = []
     for sgn in (1, -1):

@@ -5,6 +5,10 @@ PT = 'PT-style thread-forming screw for plastics (30 deg, EJOT PT / WN 1411 type
 # (2026-12-02 fastening rule; insert_walls.py: M3 insert 24; PT pilots M3 39, M2.5 8, M2 18).
 PRINTED = []     # filled by x_bom.py from printlib.printed_parts() (48 printed bodies in the carriers variant)
 
+import re as _re0
+_names0 = [o.Name for o in doc.Env_Carriers.Group]
+_hdr = sorted(n for n in _names0 if "_Header" in n)
+_disc = [n for n in _names0 if _re0.match(r"Carrier(Lower|Upper|Vac)_[RCQ]\d+$", n)]
 BOUGHT = [
  ("B01", "Raspberry Pi 4B (4 GB or more)", 1, "1.1", "Raspberry Pi 4 Model B", ["RaspberryPi4B"], 1, "detailed vendor model; mass includes the heatsink/fan (B33)"),
  ("B02", "Jetson Nano 2 GB dev kit", 1, "1.2", "NVIDIA Jetson Nano 2 GB Developer Kit (owned)", ["JetsonNano"], 1, "NVIDIA vendor STEP (P3541 v1.1; USB 3.0 connector missing: placeholder keep-out); holes 4 x Ø2.75 on 86 x 58 from the model, M2.5 PT screws into pilots; mass estimate"),
@@ -37,10 +41,10 @@ BOUGHT = [
  ("B29", "Mini blade fuse block 4-6 way", 1, "6.14", "mini blade fuse block", ["FuseBlock"], 1, "fuses: B45"),
  ("B30", "Double-sided foam tape (VHB), 1 mm", 1, "-", "3M VHB or similar (not in bom.md yet)", [], 0, "not modeled: battery foam pads, hub pad (all hanging boards have snap lips now)"),
  ("B31", "Foam gasket tape, EPDM closed-cell 1.5 mm", 1, "-", "EPDM foam tape (not in bom.md yet)", ["Seal_DuctBin", "Seal_FilterLobe", "Seal_BinRim"], 1, "3 seals cut from 1 roll, modeled installed at gasket_t 1.0 (33 % squeeze): duct C-bin, fan-box lobe-filter window, bin rim-hatch"),
- ("B50", "Perfboard FR4 1.6 mm (carriers: 111x81, 87x64, 69x51)", 3, "-", "single-sided or plated perfboard cut to size (ADR 0013, sizes ASSUMED)", ["CarrierLower_Board", "CarrierUpper_Board", "CarrierVac_Board"], 3, "NEW (carriers variant); not in bom.md yet; sizes ASSUMED from hardware/wiring/carrier_sizing.py"),
- ("B51", "Female pin header 2.54 mm strips (module sockets)", 1, "-", "female headers, cut to each module (8 modules, 16 strips)", ["CarrierLower_DevKit_Drive_Header1", "CarrierLower_DevKit_Drive_Header2", "CarrierLower_DevKit_Sensor_Header1", "CarrierLower_DevKit_Sensor_Header2", "CarrierUpper_DevKit_Power_Header1", "CarrierUpper_DevKit_Power_Header2", "CarrierLower_SN65_Drive_Header1", "CarrierLower_SN65_Drive_Header2", "CarrierLower_SN65_Sensor_Header1", "CarrierLower_SN65_Sensor_Header2", "CarrierUpper_SN65_Power_Header1", "CarrierUpper_SN65_Power_Header2", "CarrierVac_SN65_Vac_Header1", "CarrierVac_SN65_Vac_Header2", "CarrierVac_SuperMini_Vac_Header1", "CarrierVac_SuperMini_Vac_Header2", "CarrierVac_FET_Vac_Header1", "CarrierVac_FET_Vac_Header2", "CarrierVac_INA180_Vac_Header1", "CarrierVac_INA180_Vac_Header2"], 20, "NEW; 20 strips modeled (10 per set); heights ASSUMED (cb_socket_h 8.5)"),
+ ("B50", "Perfboard FR4 1.6 mm (carriers: 111.8x86.4, 101.6x76.2, 86.4x55.9)", 3, "-", "single-sided or plated perfboard cut to size (ADR 0013, sizes ASSUMED)", ["CarrierLower_Board", "CarrierUpper_Board", "CarrierVac_Board"], 3, "NEW (carriers variant); not in bom.md yet; sizes from the perfboard layouts A/B/C (carriers_layout.json); heights ASSUMED"),
+ ("B51", "Female pin header 2.54 mm strips (module sockets)", 1, "-", "female headers, cut to each module (8 modules, 16 strips)", _hdr, len(_hdr), "NEW; 16 strips modeled (2 per module); heights ASSUMED (cb_socket_h 8.5)"),
  ("B52", "CAN hub, 5-port JST-GH", 1, "3.5", "off-the-shelf 4-5 port JST-GH CAN hub (ADR 0013; size ASSUMED 40x30x10; product not chosen)", ["CanHub", "CanHub_Port1", "CanHub_Port2", "CanHub_Port3", "CanHub_Port4", "CanHub_Port5"], 1, "NEW; star CAN topology; size and mass ASSUMED; verify on the vendor page"),
- ("B53", "Discrete parts on the carriers (caps, diodes, resistors)", 1, "-", "assorted through-hole parts (ASSUMED envelopes)", ["CarrierLower_Discretes1", "CarrierLower_Discretes2", "CarrierUpper_Discretes1", "CarrierUpper_Discretes2"], 4, "NEW; envelopes only, ASSUMED"),
+ ("B53", "Resistors, capacitor and SOT-23 MOSFET adapters on the carriers", 1, "-", "10k / 47k / 100k / 100 R resistors, 100 nF, 2N7002 and AO3400 on SOT-23 adapters (perfboard layouts; values PROPOSED)", _disc, len(_disc), "NEW; envelopes from the perfboard layouts (heights ASSUMED)"),
  ("B54", "USB-C power cable for the Pi (USB-C to USB-C, about 0.3 m)", 1, "-", "short USB-C cable from the 5 V regulator to the Pi USB-C port (ADR 0013; PLACEHOLDER)", [], 0, "NEW; not modeled except the keep-out PiUSBC_PowerCable (port position ASSUMED)"),
  # bought, not modeled (on the robot)
  ("B32", "microSD card 64 GB A2", 2, "1.3", "64 GB A2 / U3 microSD", [], 0, "not modeled; Pi + Nano"),
@@ -52,12 +56,12 @@ BOUGHT = [
  ("B38", "Floor light LED strip 12 V", 1, "2.7", "white LED strip, short", [], 0, "not modeled"),
  ("B39", "Buzzer + RGB LED", 1, "2.8", "buzzer, WS2812 or discrete LED", [], 0, "not modeled"),
  ("B40", "JST-GH 4-pin cables (hub to carriers and CANable)", 5, "3.5", "pre-crimped JST-GH 4-pin cables, about 300 mm (cables must stay <= 300 mm; routed lengths in can-stubs.json)", [], 0, "5 stubs: hub to drive/sensor (lower carrier), power (upper carrier), vacuum carrier, CANable; not modeled (keep-outs: none)"),
- ("B41", "Fan power switch, logic-level MOSFET module", 1, "5.2", "N-MOSFET module, 3.3 V gate", ["CarrierVac_FET_Vac"], 1, "on the vacuum carrier"),
- ("B42", "Fan current sense INA180 / ACS724", 1, "5.3", "INA180 or ACS724 module", ["CarrierVac_INA180_Vac"], 1, "on the vacuum carrier"),
+ ("B41", "Fan power switch, logic-level MOSFET module", 1, "5.2", "N-MOSFET module, 3.3 V gate", ["FET_Fan"], 1, "stand-alone since the perfboard update (no longer on carrier C); hung from the top plate near the blower, envelope ASSUMED"),
+ ("B42", "Fan current sense INA180 / ACS724", 1, "5.3", "INA180 or ACS724 module", ["INA180_Fan"], 1, "stand-alone since the perfboard update (no longer on carrier C); hung from the top plate near the blower, envelope ASSUMED"),
  ("B43", "NTC thermistor 10 k", 2, "6.7", "10 kOhm NTC", [], 0, "not modeled"),
  ("B44", "Main switch DC >= 20 A", 1, "6.12", "rocker or key switch", [], 0, "not modeled (power-switch keep-out)"),
  ("B45", "Mini blade fuses (assortment)", 1, "6.14", "fuse assortment", [], 0, "not modeled"),
- ("B46", "XT60 connector pairs", 5, "6.13", "XT60", [], 0, "not modeled (the carriers use XT30; XT60 only on the battery and main power trunk)"),
+ ("B46", "XT60 connector pairs", 5, "6.13", "XT60", [], 0, "not modeled (no XT30 / XT60 plug on any carrier since the perfboard update; XT60 only on the battery and main power trunk)"),
  ("B47", "Wire 16 + 22 AWG silicone, CAN twisted pair", 1, "6.15", "wire set", [], 0, "not modeled"),
  ("B48", "Bulk capacitors 470-1000 uF", 1, "6.16", "electrolytic kit", [], 0, "not modeled"),
  ("B49", "Pre-filter mesh (fine)", 1, "5.4", "fine mesh, cut to fit", [], 0, "not modeled"),
@@ -66,21 +70,19 @@ BOUGHT = [
 # ---- carriers variant: connectors counted from the model (Env_Carriers), ADR 0013 connector schedule; sizes and masses ASSUMED
 import re as _re
 _names = [o.Name for o in doc.Env_Carriers.Group]
-_CONN = [("XT30", "XT30 connector (carrier side, solder cups)", "motor and fan power; ADR 0013 rows 6, 7, 9"),
-         ("XT60", "XT60 connector (carrier side)", "main power in; ADR 0013"),
-         ("XH2", "JST-XH 2-pin header", "bumpers, wheel-drop, LED, NTC; ADR 0013 rows 2, 12, 16, 17"),
+_CONN = [("XH2", "JST-XH 2-pin header", "bumpers, wheel-drop, LED, NTC; ADR 0013 rows 2, 12, 16, 17"),
          ("XH3", "JST-XH 3-pin header", "blower PWM / tach / EN; ADR 0013 row 11"),
          ("XH4", "JST-XH 4-pin header", "encoders; ADR 0013 row 8"),
-         ("XH6", "JST-XH 6-pin header", "ADR 0013"),
+         ("XH5", "JST-XH 5-pin header", "TOF, INA226, charger; perfboard layouts A/B"),
+         ("XH6", "JST-XH 6-pin header", "drive motor connectors; perfboard layout A"),
          ("XH8", "JST-XH 8-pin header", "ADR 0013"),
-         ("GH4", "JST-GH 4-pin socket (CAN + 5 V)", "one per node carrier port; ADR 0013 row 14"),
-         ("SCREW2", "2-pos screw terminal 5.08 mm", "ADR 0013 (high-current inputs)")]
+         ("GH4", "JST-GH 4-pin SMD socket (CAN + 5 V)", "one per node: CAN-D, CAN-S, CAN-P, CAN-V; perfboard layouts")]
 _k = 55
 for key, title, note in _CONN:
     objs = [n for n in _names if _re.match(r"Carrier\w+_%s\d*$" % key, n)]
     if not objs: continue
-    BOUGHT.append(("B%d" % _k, title, len(objs), "-", "board-mount connector, ASSUMED envelope (carrier_sizing.py)", objs, len(objs), "NEW (carriers variant); " + note)); _k += 1
-BOUGHT.append(("B%d" % _k, "Riser / standoff M2 female-female, 22.5 mm (non-stock length)", 4, "-", "hex standoff M2, 22.5 mm: not a stock length, use 20 mm + 2.5 mm spacer or cut (ASSUMED)", ["Riser_1", "Riser_2", "Riser_3", "Riser_4"], 4, "NEW; carries the upper carrier on the lower carrier"))
+    BOUGHT.append(("B%d" % _k, title, len(objs), "-", "board-mount connector, ASSUMED envelope (perfboard layouts; GH SMD h 5, XH h 7)", objs, len(objs), "NEW (carriers variant); " + note)); _k += 1
+BOUGHT.append(("B%d" % _k, "Riser / standoff M2 female-female, 23.5 mm (non-stock length)", 4, "-", "hex standoff M2, 23.5 mm: not a stock length, use 20 mm + 3.5 mm spacer, or 25 mm stock (+1.5 mm height) (ASSUMED)", ["Riser_1", "Riser_2", "Riser_3", "Riser_4"], 4, "NEW; carries the upper carrier on the lower carrier"))
 
 HARDWARE = [
  # Fastening rule 2026-12-02 (design-brief 4): inserts only where a joint is opened often; PT self-tapping screws elsewhere.

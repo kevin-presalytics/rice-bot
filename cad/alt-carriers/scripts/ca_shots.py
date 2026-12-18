@@ -34,7 +34,7 @@ def shot(name, view="Isometric", hide=(), only=None, focus=None, w=1600, h=1100)
 STACK = [o.Name for o in doc.Env_Carriers.Group if o.Name.startswith(("CarrierLower", "CarrierUpper", "Riser"))]
 VACC = [o.Name for o in doc.Env_Carriers.Group if o.Name.startswith("CarrierVac")]
 HUB = [o.Name for o in doc.Env_Carriers.Group if o.Name.startswith("CanHub")]
-HANGERS = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "QiReceiverBoard", "WS7040_Driver",
+HANGERS = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "FET_Fan", "INA180_Fan", "QiReceiverBoard", "WS7040_Driver",
            "Charger25Click", "CANable2", "LidarCup", "Lidar_C1", "BinHatch"} | set(VACC)
 def under(n): return n in HANGERS or n.startswith("TopPlate_") or n.startswith("Bumper")
 SH_ = globals().get("SHOTS") or ["iso", "top-plate-hidden", "top-plate-underside", "stack-closeup", "stack-closeup-top", "vac-carrier-closeup", "hub-closeup", "side-right", "front"]

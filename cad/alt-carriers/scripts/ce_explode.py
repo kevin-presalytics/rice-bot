@@ -26,7 +26,7 @@ def leaves():
                 if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Name, o.Name, o.Shape.copy(), colour(o)))
     for n in ("Envelopes", "Printed"): walk(src.getObject(n))
     return out
-HANG = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "QiReceiverBoard", "WS7040_Driver", "Charger25Click", "CANable2"}
+HANG = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "FET_Fan", "INA180_Fan", "QiReceiverBoard", "WS7040_Driver", "Charger25Click", "CANable2"}
 def main_dz(n, holder):
     if holder in ("DriveUnit_L", "DriveUnit_R") or n.startswith(("SwingArm", "Spring_", "WheelDropSwitch")): return (0, 0, -90)
     if n == "Caster" or n.startswith(("SeamStrap",)): return (0, 0, -90)

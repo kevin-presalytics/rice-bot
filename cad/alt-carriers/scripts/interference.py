@@ -136,6 +136,8 @@ KO_OWNER = {
     "Antenna_SensorNode": ["SensorNode_ESP32C6"], "Antenna_DriveNode": ["DriveNode_ESP32C6"],
     "Antenna_PowerNode": ["PowerNode_ESP32C6"], "PowerSwitchSpace": ["BasePlate*"], "ChargePortSpace": ["BasePlate*"],
     "BumperZone": ["Bumper*", "SwitchMount*", "CameraLens"],
+    "Antenna_CarrierLower_Drive": ["CarrierLower_DevKit_Drive*"], "Antenna_CarrierLower_Sensor": ["CarrierLower_DevKit_Sensor*"],
+    "Antenna_CarrierUpper_Power": ["CarrierUpper_DevKit_Power*"], "Antenna_CarrierVac": ["CarrierVac_SuperMini*"],
 }
 DRIVE = ["Encoder*", "MotorCan*", "Gearbox*", "Shaft*", "Hub*", "Wheel_*", "GearboxScrewHead*", "SwingArm*", "ArmBracket*",
          "Spring_*", "WheelDropSwitch*"]
@@ -147,6 +149,8 @@ KO_PASS = {  # keep-outs that are allowed to contain printed plastic (RF/air pas
     "Antenna_DriveNode": "PETG is RF-transparent; only metal/boards must stay out",
     "Antenna_PowerNode": "PETG is RF-transparent; only metal/boards must stay out",
     "QiMetalFree": "PETG is allowed in the Qi field; only metal must stay out",
+    "Antenna_CarrierLower_Drive": "PETG is RF-transparent", "Antenna_CarrierLower_Sensor": "PETG is RF-transparent",
+    "Antenna_CarrierUpper_Power": "PETG is RF-transparent", "Antenna_CarrierVac": "PETG is RF-transparent",
 }
 
 

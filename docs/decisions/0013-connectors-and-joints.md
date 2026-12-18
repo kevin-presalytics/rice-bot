@@ -171,6 +171,18 @@ Reading: merging and moving modules off saves 10-24 % against S0, but every scen
 
 So the carriers cost about **40 mm of radius (80 mm of width)**. R 248 missed narrowly and might fit with more tries or another seed, so 258 is an upper bound from this procedure, not a minimum. Carrier sizes use the assumed figures in `carrier_sizing.py`.
 
+## Perfboard layouts (2026-12-17, `hardware/wiring/perfboard/`)
+
+`gen_perfboard.py` lays out scenario S1 at hole level (pin-to-pin, every plug pin) and writes `perfboard.pdf` and one KiCad netlist per carrier (`carrier_A/B/C.net`). Findings, all open for the owner:
+
+1. **JST-GH is surface-mount only, as far as I know** (the series has SM and BM parts, no through-hole). On perfboard a GH plug needs a GH breakout adapter, or the carriers use another through-hole connector for the hub cables (for example JST-XH 4-pin, which breaks the DroneCAN pinout match with the hub ports). A custom PCB takes the SMD part directly. To verify against the JST catalogue.
+2. **SuperMini GPIO21, 22 and 23 are inner pads, not header pins** (one third-party page; no official spec). `pins.md` uses them for FAN_EN and CAN TX/RX on the vacuum node. Proposed remap: FAN_EN GPIO6, TWAI_TX GPIO7, TWAI_RX GPIO2 (firmware pin map and `ricebot-params` would change). Alternatives: a DevKitC-1 for the vacuum node, or wires soldered to the inner pads.
+3. **DRV8874 PMODE** (recalled, to check against the datasheet): floating selects PWM (IN1/IN2) mode; the firmware uses PH/EN, which needs PMODE tied to GND. `pins.md` has no PMODE wire. The Pololu pin names (SLEEP, FAULT, CS, VREF, IMODE) differ from the ones in `pins.md`.
+4. The Pi and Nano buck EN gates have no pull-down in `pins.md`; 100 k pull-downs are proposed.
+5. The ESP32 5 V source with a hub is undecided (a JST-GH pin is about 1 A, recalled).
+6. Pack and motor current do not pass through any carrier; the INA180, fan FET and blower driver sit by the blower and plug in with signal-only XH plugs.
+7. Drawn carrier sizes (spaced for wiring, not minimal): A 112 x 86 mm, B 102 x 76, C 86 x 56. The sizing pass gave 111 x 81, 87 x 64 and 69 x 51.
+
 ## GPIO or USB-C for the Pi's power (owner asked)
 
 USB-C is more reliable. It is the Pi's intended input, a polarised connector rated for the 3 A the Pi 4 is specified for, and it seats firmly. The GPIO route uses 0.1 inch header pins and Dupont-style crimps (about 1 A each, from memory, no lock), which can work loose under vibration, are not polarised (a reversed plug on pin 2/4 can destroy the Pi), and bypass the Pi's own input protection. Cost of USB-C: a USB-C plug cable from the converter's output (cut-and-solder pigtail, or a plug-to-bare-wire cable), and a check that the voltage at the Pi stays above its under-voltage limit with the cable's drop (to verify on the bench, HV-series test). **Decided (owner, 2026-12-13): USB-C**, with the converter output on a screw terminal feeding a short cable.

@@ -40,10 +40,10 @@ REMOVE = {"SensorNode_ESP32C6", "SensorNode_SN65HVD230", "Antenna_SensorNode", "
 # carrier, and a CAN hub. Sizes ASSUMED (see carrier_sizing.py). Start positions are arbitrary; the search moves them.
 Z_FLOOR, Z_CEIL = 24.95, 69.1
 NEW = {
-    "CarrierStack": (-100.0, 11.0, -40.5, 40.5, Z_FLOOR, Z_FLOOR + 44.2),   # 111 x 81: drive+sensor under power
-    "Antenna_Stack": (11.0, 17.4, -20.0, 20.0, 28.0, 31.0),
-    "CarrierVacuum": (-170.0, -101.0, 100.0, 151.0, Z_FLOOR, Z_FLOOR + 22.1),   # 69 x 51
-    "Antenna_CarrierVac": (-101.0, -94.6, 110.0, 140.0, 28.0, 31.0),
+    "CarrierStack": (-100.0, 12.0, -43.0, 43.0, Z_FLOOR, Z_FLOOR + 44.2),   # 112 x 86 (perfboard layout A; B 102 x 76 stacked above)
+    "Antenna_Stack": (12.0, 18.4, -20.0, 20.0, 28.0, 31.0),
+    "CarrierVacuum": (-170.0, -84.0, 100.0, 156.0, Z_FLOOR, Z_FLOOR + 15.1),   # 86 x 56 (perfboard layout C); 15.1 = SuperMini 5 + socket 8.5 + board 1.6
+    "Antenna_CarrierVac": (-84.0, -77.6, 110.0, 140.0, 28.0, 31.0),
     "CanHub": (-60.0, -20.0, -15.0, 15.0, 30.0, 40.0),                         # 40 x 30 x 10, ASSUMED
 }
 HUB_MAX = 200.0   # ASSUMED: straight-line hub-to-node limit so the cable stays within the 0.3 m DroneCAN stub (routing factor 1.5)

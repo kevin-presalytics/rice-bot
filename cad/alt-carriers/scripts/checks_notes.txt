@@ -4,22 +4,40 @@
 1. **Pi port-cable keep-out (`PiPortCables`) overlaps `BasePlate_FR` (1826.5 mm3, the outer wall) and `Bumper_RO` (73.3 mm3).** The Pi has 105 mm between
    `WheelWell_R` and the wall but needs about 113 mm (board 85 + 20 mm cable bend + keep-out). A +10 mm shift in Y clears the wall but hits the wheel well
    (tried, reverted). Options: a cable notch in the wall and bumper, rotate the Pi, shrink `pi_cable_ko`, or R about 266.
-2. **`PiUSBC_PowerCable` keep-out (USB-C feed, ASSUMED 14 x 20 mm bend space) overlaps `RaspberryPi4B` (42.5 mm3) and `BasePlate_FR` (178.3 mm3).** Same cause as 1.
-3. **Airflow minimum 316 mm2 at the bin inlet window (duct C end) vs 350 mm2.** The window cannot be widened: one side is the hung vacuum carrier
+2. **`PiUSBC_PowerCable` keep-out (USB-C feed, ASSUMED 14 x 20 mm bend space) overlaps `RaspberryPi4B` (42.5 mm3).** Same cause as 1. (The earlier `BasePlate_FR` overlap, 178.3 mm3, is gone after the plates were re-planned; the Pi port-cable overlap with the wall is unchanged.)
+3. **Airflow minimum 304 mm2 (was 316) at the bin inlet window (duct C end) vs 350 mm2.** The perfboard update made it 12 mm2 worse: the duct now ends 0.8 mm before the larger carrier C (`duct_c_y1` = `cv_y0` - 0.8 = 77.2, was 79.0). The window cannot be widened: one side is the hung vacuum carrier
    (`cv_y0`), the other the bin front wall, and the height is set by the flat duct.
 4. **`BasePlate_FC` is two solids in one tile.** The 25 x 218 x 4 mm front deck strip (x 17..42) is cut off from the rest of the tile by the wheel wells and nozzle
    opening. It prints as a second island and `validate_parts` flags it (shape). A strap at its ends would hit the wheels (tried: strap at x 23.5..35.5 overlaps
    the wheel by 55-140 mm3; the strip is only 8 mm wider than the wheel radius). Options: make the strip its own printed part, or fix it to the bumper rail.
 
+## Perfboard update (carriers A / B / C, 2026-12-17)
+
+Stack: A 111.8 x 86.4 (z 24.95 on the deck, 3 mm tail pocket under it), B 101.6 x 76.2 on 4 M2 risers of 23.5 mm (A tallest part 20.5 + 3 mm clearance), B board z 50.05..51.65, tallest part on B (power DevKit) top **72.15**. The top-plate underside is 71.6, so a 1.5 mm relief (`StackRelief`, 28.4 x 54.8 mm, Params `stk_rel_*`) is cut into it: clearance DevKit top to relief ceiling 0.95 mm (without the relief the DevKit would be 0.55 mm into the plate).
+Carrier C: 86.4 x 55.9 hung at z 69.1 (parts to 54.0), board x -131.7..-45.3, y 78.0..133.9: 0.58 mm to the fan box lobe, 0.80 to the duct end, 1.99 to the bin. The fan FET and INA180 modules are stand-alone hung parts (`FET_Fan`, `INA180_Fan`, x -35, y 170 / 190).
+Layout source: the layout-search result file moved ALL groups (not only `stack` and `carvac`); this model keeps the verified R 258 positions of everything else (see README).
+
+| Plug / lift access (ASSUMED: mating plug adds 15 mm straight out of the board face; DevKit lift needs 10 mm above its top) | Result |
+|---|---|
+| Carrier A plugs (14) | all free (A connector tops 33.6 to B board 50.05: 16.5 mm) |
+| Carrier B plugs (8) | blocked by `TopPlate_RC` (connector top 58.65 + 15 = 73.65 > 71.6): lift the top plate, or use side-entry plugs |
+| Carrier C plugs (5) | all free (plugs go down) |
+| DevKit lift-out A (drive, sensor) | blocked by board B (3 mm gap); B comes off first (4 screws) |
+| DevKit lift-out B (power) | blocked by the top plate (0.95 mm); plate comes off first |
+| SuperMini lift-out C | free |
+| USB ends | A, B: the USB end is the +x JSON end of each DevKit, 3.8 mm from the SN65 / plug zone (no cable reach; flashing is over CAN so it is not required); C: SuperMini USB at the y2 end (ASSUMED), 25 mm of free air to the south until the battery |
+
 ## ASSUMED values (every one needs a datasheet or a measurement before ordering)
 
-- Carrier boards: `stack` 111 x 81 mm (two 1.6 mm perfboards, z 24.95..69.15 incl. modules), `carvac` 69 x 51 mm, CAN hub 40 x 30 x 10 mm, perfboard FR4 mass, riser length 22.5 mm (not a stock length).
-- Module and connector envelopes on the carriers (XT30/XT60, JST-XH 2/3/4/6/8, JST-GH 4, 5.08 mm screw terminals, female headers, discretes) and their masses.
+- Carrier A / B / C sizes and all part heights come from `carriers_layout.json` (the carrier design marks them ASSUMED): DevKit 20.5 incl. 8.5 socket, SN65 12.5 (breakout envelope 20 x 15 x 4 on the 8.5 socket), JST-GH SMD 5, JST-XH 7, SOT-23 adapters 6, R / C 3 to 5; masses by family (DevKit 8 g, SuperMini 2 g, SN65 3 g, plugs 0.3 to 2 g, R / C 0.3 g, adapter 0.5 g, perfboard FR4 1.85 g/cm3).
+- Pin-1 end = antenna end; the DevKit antenna overhangs 6.35 mm past the PCB end, which is the +a edge of A and B (antenna zone 18 wide). SuperMini: antenna end = y1, USB end = y2 (ASSUMED; no overhang on the real board).
+- Placement: B is offset (0, 2.54 mm) on A's grid; riser holes at A / B grid holes (A JSON x 2.54 / 99.06, y 5.08 / 76.2 / 71.12), M2 standoff envelope 4.0 mm, length 23.5 (not stock; 25 stock gives +1.5 mm height that the relief would have to absorb). A is screwed to the deck at 4 grid holes (x 12.7 / 109.22, y 2.54 / 83.82); C hangs on its 4 corner grid holes (2.54 from each edge).
+- Stack centre-line moved 2.47 mm toward +X (`stk_x0` -191.4) to keep 2.8 mm to the wall with the wider board; carrier C position (`cv_x0` -131.7, `cv_y0` 78.0); 3 mm base-plate pocket (1 mm floor) for the tails of A.
+- Top-plate relief depth 1.5 mm (`stk_rel_d`).
+- `FET_Fan` 20 x 13.5 x 8 and `INA180_Fan` 15 x 9.5 x 3 envelopes, masses 4 g and 1 g (inherited from the old carrier parts), hung positions chosen by a free-space search (x -35, y 170 and 190).
+- CAN hub 40 x 30 x 10 mm unchanged. CAN stubs: Manhattan path + 20 mm (`can-stubs.json`): Port1 CarrierLower_GH41 (CAN-D) 229.1, Port2 GH42 (CAN-S) 274.6, Port3 CarrierUpper_GH41 (CAN-P) 243.2, Port4 CarrierVac_GH41 (CAN-V) 86.6, Port5 CANable 261.1 mm (all <= 300; worst margin 25 mm).
 - USB-C power feed: `pi_usbc_from_end` 11.2, `pi_usbc_ko_w` 14, `pi_usbc_ko_d` 20 mm.
-- CAN stubs: routing = Manhattan path + 20 mm slack (`can-stubs.json`): Port1-Lower 279.4, Port2-Lower 279.3, Port3-Upper 293.0, Port4-Vac 104.5, Port5-CANable 261.1 mm (all <= 300; worst margin 7 mm).
-- Hung boards sit at `hang_z` 69.1 (the layout search used 71.0); the carrier stack top is 71.15 (2 mm taller than the search).
-- Caster screws are PT pilots flush in islands inside the stack pocket; the screw length must not protrude into the board region. Stack screws (M2 x 6) go through the 4 mm deck, engagement 4, tip protrudes about 0.4 mm.
-- Riser hardware: 4 x M2 female-female 22.5 mm standoff, 8 x M2 x 6 screws.
-- Ports group (power switch y -205, charge jack y -180) hand-placed; search result unusable.
-- CANable hangs edge-on between two printed rails with 4 snap lips. Qi board moved 100 mm (x 8.15, y 171.49). E-stop face follows the D-outline formula.
+- Hung boards sit at `hang_z` 69.1 (the layout search used 71.0).
+- Caster screws are PT pilots flush in islands inside the stack pocket; stack screws (M2 x 6) go through the 4 mm deck, engagement 4.
+- Ports group (power switch y -205, charge jack y -180) hand-placed; CANable hangs edge-on between two printed rails with 4 snap lips. Qi board moved 100 mm. E-stop face follows the D-outline formula.
 - Inherited from the single-level model: wheel diameter 68, shoulder screw D4 and spring sizes (PLACEHOLDER), `cup_cable_*` (PLACEHOLDER).

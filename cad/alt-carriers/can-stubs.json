@@ -3,36 +3,36 @@
   "port": "CanHub_Port1",
   "to": "CarrierLower_GH41",
   "what": "stack lower carrier, drive node",
-  "straight": 175.4,
-  "manhattan": 259.4,
-  "cable": 279.4,
+  "straight": 159.2,
+  "manhattan": 209.1,
+  "cable": 229.1,
   "ok": true
  },
  {
   "port": "CanHub_Port2",
   "to": "CarrierLower_GH42",
   "what": "stack lower carrier, sensor node",
-  "straight": 174.5,
-  "manhattan": 259.3,
-  "cable": 279.3,
+  "straight": 177.2,
+  "manhattan": 254.6,
+  "cable": 274.6,
   "ok": true
  },
  {
   "port": "CanHub_Port3",
   "to": "CarrierUpper_GH41",
   "what": "stack upper carrier, power node",
-  "straight": 186.9,
-  "manhattan": 273.0,
-  "cable": 293.0,
+  "straight": 163.8,
+  "manhattan": 223.2,
+  "cable": 243.2,
   "ok": true
  },
  {
   "port": "CanHub_Port4",
   "to": "CarrierVac_GH41",
   "what": "vacuum carrier, vacuum node",
-  "straight": 51.7,
-  "manhattan": 84.5,
-  "cable": 104.5,
+  "straight": 43.5,
+  "manhattan": 66.6,
+  "cable": 86.6,
   "ok": true
  },
  {

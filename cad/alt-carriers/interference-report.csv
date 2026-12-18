@@ -4,4 +4,3 @@ intentional,WS7040_Blower,Envelopes/Vacuum,WS7040_Outlet,Envelopes/Vacuum,9065.2
 keep-out,PiPortCables,KeepOuts,BasePlate_FR,Printed/Chassis,1826.54,
 keep-out,PiPortCables,KeepOuts,Bumper_RO,Printed/Upper,73.29,
 keep-out,PiUSBC_PowerCable,KeepOuts,RaspberryPi4B,Envelopes/Compute,42.48,
-keep-out,PiUSBC_PowerCable,KeepOuts,BasePlate_FR,Printed/Chassis,178.28,

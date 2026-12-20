@@ -38,6 +38,19 @@ def _ok(res) -> bool:
     return res is True
 
 
+def _read_on_gui(task):
+    """Return ``task()`` run on the GUI thread, raising if it could not run.
+
+    Serializing reads ViewObject, which newer FreeCAD (seen on 26.3) only
+    allows on the GUI thread.
+    """
+    # The tuple tells a result apart from dispatch_to_gui's error values.
+    res = dispatch_to_gui(lambda: (task(),))
+    if isinstance(res, tuple):
+        return res[0]
+    raise RuntimeError(res)
+
+
 def _err(res) -> dict:
     """Convert any non-True result (error string or timeout dict) to a failure dict."""
     if isinstance(res, dict):
@@ -183,23 +196,26 @@ class FreeCADRPC:
         return _err(res)
 
     def get_objects(self, doc_name):
-        # FreeCAD.getDocument raises (not returns None) for an unknown name.
-        try:
-            doc = FreeCAD.getDocument(doc_name)
-        except Exception:
-            return []
-        return [serialize_object(obj) for obj in doc.Objects]
+        def task():
+            # FreeCAD.getDocument raises (not returns None) for an unknown name.
+            try:
+                doc = FreeCAD.getDocument(doc_name)
+            except Exception:
+                return []
+            return [serialize_object(obj) for obj in doc.Objects]
+
+        return _read_on_gui(task)
 
     def get_object(self, doc_name, obj_name):
-        # FreeCAD.getDocument raises (not returns None) for an unknown name.
-        try:
-            doc = FreeCAD.getDocument(doc_name)
-        except Exception:
-            return None
-        obj = doc.getObject(obj_name)
-        if obj:
-            return serialize_object(obj)
-        return None
+        def task():
+            try:
+                doc = FreeCAD.getDocument(doc_name)
+            except Exception:
+                return None
+            obj = doc.getObject(obj_name)
+            return serialize_object(obj) if obj else None
+
+        return _read_on_gui(task)
 
     def insert_part_from_library(self, relative_path):
         res = dispatch_to_gui(lambda: self._insert_part_from_library(relative_path))

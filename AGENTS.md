@@ -66,7 +66,7 @@ Things that are shared or don't follow a worktree, so they bite:
 - **Gitignored files stay behind:** `run/` (sim sockets, recorded artifacts), `.env`, `.claude/settings.local.json`, `cad/backup/`, `target/` dirs. Each worktree starts without them. Cargo `target/` lives in named docker volumes shared across worktrees, so a first build after switching may be slow.
 - **Uncommitted work doesn't move.** Commit or stash before creating a worktree from work in progress.
 - **CAD files are binary (`.FCStd`) and don't merge.** Only one worktree should change `cad/*.FCStd` at a time. FreeCAD (via the MCP server) edits whichever file is open in the live session, so open the copy in *your* worktree, and check the document path before saving. Take the timestamped backup first (see "FreeCAD / CAD rules").
-- **Remote sims run whatever commit is checked out on the Orin.** Push your branch, then check it out there; `runner_info` (from the `ricebot-sim` MCP server) shows the commit and whether it is dirty.
+- **Remote sims see only GitHub.** Commit and push your worktree's branch, then submit the run (or delegate to `sim-runner`) with `ref: <branch>`; check that the run's `commit` is yours. Without `ref` it runs whatever is checked out on the Orin.
 - MCP servers start from the repository root with paths relative to it, so each worktree uses its own `tools/` copy.
 
 ## Repository map

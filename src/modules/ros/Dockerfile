@@ -12,13 +12,16 @@
 #   build  (final) copies lib + module in and compiles/tests them, so a broken
 #          shared crate fails the image build
 #
-# Images are amd64 for simulation; arm64 Pi deploy builds come later (rust.md §8.1).
-FROM osrf/ros:jazzy-desktop-full AS dev
+# The default base is amd64 only. On an arm64 sim host (the Jetson Orin) set ROS_BASE=ros:jazzy in .env;
+# the desktop packages are then installed below. Pi deploy builds come later (rust.md §8.1).
+ARG ROS_BASE=osrf/ros:jazzy-desktop-full
+FROM ${ROS_BASE} AS dev
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Robot stack (HLD §5): Nav2 + docking, SLAM, EKF, Gazebo bridge, teleop.
 # Rust side: clang/libclang for r2r's bindgen; can-utils for candump/cansend.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-jazzy-desktop-full \
         ros-jazzy-navigation2 \
         ros-jazzy-nav2-bringup \
         ros-jazzy-opennav-docking \
@@ -90,7 +93,7 @@ RUN --mount=type=cache,target=/home/dev/.cargo/registry,uid=${USER_UID},gid=${US
     cd /workspace/src/lib \
     && cargo test \
     && cargo build --target riscv32imac-unknown-none-elf
-# Module crates.
+# Module crates. build.sh sources ROS and builds ricebot_msgs first, which the Rust nodes need.
 RUN --mount=type=cache,target=/home/dev/.cargo/registry,uid=${USER_UID},gid=${USER_GID} \
     --mount=type=cache,target=/home/dev/target,uid=${USER_UID},gid=${USER_GID} \
-    cargo build
+    scripts/build.sh

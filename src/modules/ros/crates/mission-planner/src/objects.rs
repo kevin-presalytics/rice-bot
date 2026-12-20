@@ -11,6 +11,9 @@ pub struct Track {
     pub category: Category,
     pub x: f64,
     pub y: f64,
+    /// Position uncertainty `[xx, xy, yy]` (m²) from the Kalman filter.
+    #[serde(default = "default_cov")]
+    pub cov: [f64; 3],
     /// Circle radius, or the half-extents of a rectangle (`hw`, `hd`) when `hw > 0`.
     pub r: f64,
     #[serde(default)]
@@ -28,9 +31,17 @@ pub struct Track {
     pub confirmed: bool,
 }
 
+/// For tracks saved without one: 10 cm either way.
+fn default_cov() -> [f64; 3] {
+    [0.01, 0.0, 0.01]
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ObjectMap {
     pub t: f64,
+    /// Capture time of the newest camera frame the tracker has used. Silence is not a clean floor.
+    #[serde(default)]
+    pub vision_t: f64,
     pub tracks: Vec<Track>,
 }
 

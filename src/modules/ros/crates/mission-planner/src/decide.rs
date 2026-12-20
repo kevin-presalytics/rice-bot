@@ -127,12 +127,12 @@ mod tests {
         [(0.15, 0.99), (0.40, 0.99)]
             .iter()
             .enumerate()
-            .map(|(k, (x, y))| Track { id: k as u32, class: "dog_bowl".into(), category: Category::Movable, x: *x, y: *y, r: 0.09, hw: 0.0, hd: 0.0, conf: 0.9, n_obs: 9, first_seen: 0.0, last_seen: 1.0, home: Some([*x, *y]), confirmed: true })
+            .map(|(k, (x, y))| Track { id: k as u32, class: "dog_bowl".into(), category: Category::Movable, x: *x, y: *y, cov: [1e-4, 0.0, 1e-4], r: 0.09, hw: 0.0, hd: 0.0, conf: 0.9, n_obs: 9, first_seen: 0.0, last_seen: 1.0, home: Some([*x, *y]), confirmed: true })
             .collect()
     }
 
     fn rice(id: u32, x: f64, y: f64) -> Track {
-        Track { id, class: "rice_patch".into(), category: Category::Objective, x, y, r: 0.045, hw: 0.0, hd: 0.0, conf: 0.8, n_obs: 9, first_seen: 0.0, last_seen: 1.0, home: None, confirmed: true }
+        Track { id, class: "rice_patch".into(), category: Category::Objective, x, y, cov: [1e-4, 0.0, 1e-4], r: 0.045, hw: 0.0, hd: 0.0, conf: 0.8, n_obs: 9, first_seen: 0.0, last_seen: 1.0, home: None, confirmed: true }
     }
 
     fn inp<'a>(map: &'a MapGrid, o: &'a ObjectMap, seen: &'a Seen, bl: &'a HashSet<(i32, i32)>, s: &'a Scheduler, fp: &'a Footprint) -> Input<'a> {
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn rice_in_the_open_is_chosen_and_ends_in_an_inspection() {
         let (map, fp) = (slam_map(true), Footprint::single_level());
-        let objs = ObjectMap { t: 0.0, tracks: vec![rice(10, -0.6, 0.2), rice(11, -0.55, 0.25)] };
+        let objs = ObjectMap { vision_t: 0.0, t: 0.0, tracks: vec![rice(10, -0.6, 0.2), rice(11, -0.55, 0.25)] };
         let seen = Seen::new(&map.bounds());
         let (bl, s) = (HashSet::new(), Scheduler::new(CostModel::single_level()));
         match decide(&inp(&map, &objs, &seen, &bl, &s, &fp)) {
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn rice_between_the_bowls_pushes_them() {
         let (map, fp) = (slam_map(true), Footprint::single_level());
-        let objs = ObjectMap { t: 0.0, tracks: [bowls(), vec![rice(10, 0.27, 0.99)]].concat() };
+        let objs = ObjectMap { vision_t: 0.0, t: 0.0, tracks: [bowls(), vec![rice(10, 0.27, 0.99)]].concat() };
         let seen = Seen::new(&map.bounds());
         let (bl, s) = (HashSet::new(), Scheduler::new(CostModel::single_level()));
         match decide(&inp(&map, &objs, &seen, &bl, &s, &fp)) {
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn a_blacklisted_hotspot_is_left_alone() {
         let (map, fp) = (slam_map(true), Footprint::single_level());
-        let objs = ObjectMap { t: 0.0, tracks: vec![rice(10, -0.6, 0.2)] };
+        let objs = ObjectMap { vision_t: 0.0, t: 0.0, tracks: vec![rice(10, -0.6, 0.2)] };
         let mut seen = Seen::new(&map.bounds());
         seen.seen.iter_mut().for_each(|v| *v = true);
         let s = Scheduler::new(CostModel::single_level());

@@ -449,6 +449,11 @@ struct Auto {
 
 const MAX_ATTEMPTS: u32 = 3;
 const INSPECT_S: f64 = 4.0;
+/// Camera answers older than this: stop and wait; still missing after the second: go home (ADR 0011 §5, ASSUMED).
+const VISION_STALE_S: f64 = 3.0;
+const VISION_GIVE_UP_S: f64 = 30.0;
+/// A navigation goal with no result after this long is abandoned (ASSUMED; the longest sweep takes about 40 s).
+const NAV_TIMEOUT_S: f64 = 120.0;
 
 fn world_of(map: &MapGrid, objects: &ObjectMap, pre_dock: Pose) -> mission_planner::world::World {
     map.to_world(objects.obstacles(), pre_dock)
@@ -624,6 +629,8 @@ fn main() -> Result<()> {
         actual_pct: 0.0,
     };
     let mut next_seen = 0.0;
+    let mut blind_since: Option<f64> = None;
+    let (mut vision_stops, mut vision_stopped_s, mut vision_gave_up) = (0u32, 0.0f64, false);
 
     loop {
         node.spin_once(Duration::from_millis(5));
@@ -658,8 +665,52 @@ fn main() -> Result<()> {
             state = State::Return { attempt: 0 };
         }
 
+        // Blind: the robot neither drives nor concludes anything until the camera is back.
+        let needs_eyes = auto.on
+            && matches!(
+                state,
+                State::NextStep | State::Navigating { .. } | State::VacuumSpinUp { .. } | State::Plunge { .. } | State::Push { .. } | State::Inspecting { .. } | State::Decide | State::Planning(_)
+            );
+        let stale = needs_eyes && i.objects.as_ref().is_none_or(|o| t - o.vision_t > VISION_STALE_S);
+        let mut holding = false;
+        if stale {
+            let since = *blind_since.get_or_insert_with(|| {
+                vision_stops += 1;
+                r2r::log_warn!(log, "VISION lost (stop #{vision_stops}, step {step_idx}): stopping until the camera answers again");
+                nav.cancel();
+                t
+            });
+            if t - since > VISION_GIVE_UP_S {
+                vision_stopped_s += t - since;
+                vision_gave_up = true;
+                r2r::log_error!(log, "VISION unavailable (stop #{vision_stops}) for {:.1} s: ending the mission", t - since);
+                blind_since = None;
+                auto.active = None;
+                state = State::Return { attempt: 0 };
+            } else {
+                holding = true;
+            }
+        } else if needs_eyes {
+            if let Some(since) = blind_since.take() {
+                vision_stopped_s += t - since;
+                r2r::log_info!(log, "VISION restored (stop #{vision_stops}) after {:.1} s: carrying on", t - since);
+            }
+        }
+        if nav.active() && t - nav.sent_at > NAV_TIMEOUT_S {
+            r2r::log_warn!(log, "NAV timeout: no result after {NAV_TIMEOUT_S} s on step {step_idx}");
+            nav.cancel();
+            if matches!(state, State::Navigating { .. }) {
+                state = State::NextStep;
+            }
+        }
+
         // ---------------------------------------------------- transitions
-        let next: Option<State> = match &state {
+        let next: Option<State> = if holding {
+            vacuum_on = false;
+            cmd = Some((0.0, 0.0));
+            None
+        } else {
+        match &state {
             State::WaitReady => {
                 let ready = pose.is_some() && *nav_ready.borrow() && i.power.is_some() && i.drive.is_some() && i.vacuum.is_some();
                 if ready && !estop_active {
@@ -857,7 +908,9 @@ fn main() -> Result<()> {
             }
             State::Inspecting { until } => {
                 vacuum_on = false;
-                (t > *until).then_some(State::NextStep)
+                // Only frames taken here count as having looked.
+                let looked = i.objects.as_ref().is_some_and(|o| o.vision_t > *until - INSPECT_S + 1.0);
+                (t > *until && looked).then_some(State::NextStep)
             }
             State::Decide => {
                 vacuum_on = false;
@@ -1076,6 +1129,10 @@ fn main() -> Result<()> {
                     if auto.on {
                         r2r::log_info!(
                             log,
+                            "VISION SUMMARY stops={vision_stops} stopped={vision_stopped_s:.1} s gave_up={vision_gave_up}"
+                        );
+                        r2r::log_info!(
+                            log,
                             "AUTO SUMMARY hotspots_done={} incomplete={} area={:.3} m2 predicted={:.2} % actual={:.2} % ratio={:.3} m2/%",
                             auto.done, auto.incomplete, auto.area_m2, auto.pred_pct, auto.actual_pct, auto.area_m2 / auto.actual_pct.max(1e-6)
                         );
@@ -1102,6 +1159,7 @@ fn main() -> Result<()> {
                 }
                 None
             }
+        }
         };
         drop(i);
         if let Some(n) = next {

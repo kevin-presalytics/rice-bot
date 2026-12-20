@@ -19,6 +19,10 @@
 #   --soc X         starting battery state of charge, 0..1 (default 0.8)
 #   --auto          autonomous mission (ADR 0009/0010): no plan file. The robot builds its own map,
 #                   finds rice with the (sim) detector, and plans and replans hotspot cleaning
+#   --vision B      with --auto: where detection runs (ADR 0011). oracle (default; in the jetson
+#                   container) or remote (an inference server; token from RICEBOT_VISION_TOKEN in .env)
+#   --vision-url U  with --vision remote: e.g. http://192.168.0.182:9200 (default $RICEBOT_VISION_URL)
+#   --keep-objects  with --auto: start from the objects saved by the last run instead of from nothing
 #   --pickup-p P    chance that a grain under the nozzle is lifted, per pass (default 1; ADR 0010 §5)
 #   --rice-seed N   seed of that random draw (default 7)
 #   --world FILE    world in ricebot_sim/worlds (default kitchen.sdf; kitchen_legacy.sdf = the
@@ -70,6 +74,8 @@ esac
 VARIANT=single_level RTF=1.0 LOCKSTEP=20 CAMERA=true PROFILE=debug GUI=0 MISSION=true
 MISSION_FILE="" SOC=0.8 TIMEOUT=1800 WAIT=1 RECORD="" BAG_TOPICS=""
 AUTO=false PICKUP_P=1.0 RICE_SEED=7 WORLD=kitchen.sdf
+KEEP_OBJECTS=false
+VISION=oracle VISION_URL="${RICEBOT_VISION_URL:-}"
 while (($#)); do
   case "$1" in
     --variant) VARIANT="$2"; shift ;;
@@ -83,6 +89,9 @@ while (($#)); do
     --mission) MISSION_FILE="$2"; shift ;;
     --soc) SOC="$2"; shift ;;
     --auto) AUTO=true ;;
+    --keep-objects) KEEP_OBJECTS=true ;;
+    --vision) VISION="$2"; shift ;;
+    --vision-url) VISION_URL="$2"; shift ;;
     --pickup-p) PICKUP_P="$2"; shift ;;
     --rice-seed) RICE_SEED="$2"; shift ;;
     --world) WORLD="$2"; shift ;;
@@ -97,9 +106,11 @@ while (($#)); do
 done
 [[ -z "$RECORD" || "$RECORD" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "--record: letters, digits, . _ - only"; exit 2; }
 [[ "$VARIANT" == master || "$VARIANT" == single_level ]] || { echo "--variant: master or single_level"; exit 2; }
+[[ "$VISION" == oracle || "$VISION" == remote ]] || { echo "--vision: oracle or remote"; exit 2; }
+[[ "$VISION" != remote || -n "$VISION_URL" ]] || { echo "--vision remote needs --vision-url"; exit 2; }
 
 ip link show vcan0 >/dev/null 2>&1 || { echo "vcan0 missing: run scripts/vcan-up.sh first"; exit 2; }
-mkdir -p run/artifacts   # bind-mounted into the ros containers; must exist and be ours
+mkdir -p run/artifacts run/sim-wires   # bind-mounted into containers; must exist and be ours (docker makes them root's)
 dc up -d sim pi drive-node sensor-node vacuum-node power-node >/dev/null || exit 2
 
 echo "== clean start (restarting the sim and pi containers)"
@@ -146,17 +157,20 @@ echo "== recorder + Pi stack (mission: $MISSION, autonomous: $AUTO)"
 in_sim "(nohup python3 ros2_ws/src/ricebot_sim/scripts/record_run.py /tmp/run.csv > /tmp/rec.log 2>&1 &)"
 if $AUTO; then
   # A first run: no map, no objects. (The detector stands in for the Jetson Nano: ADR 0009 §6.)
-  in_pi 'rm -rf /tmp/ricebot_maps'
-  in_sim 'rm -rf /tmp/ricebot_snapshots'
-  in_sim "(nohup python3 ros2_ws/src/ricebot_sim/scripts/sim_detector.py \
-    --objects $SRC/ros2_ws/src/ricebot_sim/worlds/kitchen_objects.json --snapshots /tmp/ricebot_snapshots \
-    > /tmp/det.log 2>&1 &)"
+  $KEEP_OBJECTS || in_pi 'rm -rf /tmp/ricebot_maps'
+  in_sim "(nohup python3 ros2_ws/src/ricebot_sim/scripts/camera_feeder.py \
+    --objects $SRC/ros2_ws/src/ricebot_sim/worlds/kitchen_objects.json > /tmp/feeder.log 2>&1 &)"
+  # The edge detector, in the Jetson Nano's role. The token reaches it through compose (.env).
+  dc up -d jetson >/dev/null && dc restart jetson >/dev/null || exit 2
+  dc exec -d -e RICEBOT_VISION_BACKEND="$VISION" -e RICEBOT_VISION_URL="$VISION_URL" jetson \
+    bash -c 'exec python3 -m ricebot_vision.edge > /tmp/edge.log 2>&1'
+
 fi
 MF=""; [[ -n "$MISSION_FILE" ]] && MF="mission_file:=$MISSION_FILE"
 # bond_timeout 0: Nav2's bonds run on wall time, which means nothing to a sim
 # running at rtf != 1 (ADR 0007 §12).
 in_pi "(nohup ros2 launch ricebot_bringup robot.launch.py use_sim_time:=true can_iface:=vcan0 \
-  variant:=$VARIANT mission:=$MISSION autonomous:=$AUTO $MF cargo_profile:=$PROFILE map_dir:=/tmp/ricebot_maps \
+  variant:=$VARIANT mission:=$MISSION autonomous:=$AUTO load_objects:=$KEEP_OBJECTS $MF cargo_profile:=$PROFILE map_dir:=/tmp/ricebot_maps \
   bond_timeout:=0.0 > /tmp/pi.log 2>&1 &)"
 
 if ((!WAIT)) || [[ $MISSION == false ]]; then
@@ -182,7 +196,11 @@ in_sim 'python3 ros2_ws/src/ricebot_sim/scripts/analyze_run.py /tmp/run.csv -1.8
 if $AUTO; then
   echo "== autonomous run"
   in_pi 'grep -aE "HOTSPOT|EXPLORE|SWEEP|DONE:|AUTO SUMMARY" /tmp/pi.log | sed "s/^.*\[mission_manager\]: //" | cut -c1-330'
-  in_sim 'echo "unknown-object frames saved for retraining: $(ls /tmp/ricebot_snapshots/*_crop.png 2>/dev/null | wc -l)"'
+  # Stop-and-wait events, and a history across runs (the Pi log is overwritten by the next one).
+  stops=$(in_pi 'grep -aE "\[mission_manager\]: VISION (lost|restored|unavailable)" /tmp/pi.log | sed "s/^.*\[WARN\] \|^.*\[INFO\] \|^.*\[ERROR\] //; s/\[mission_manager\]: //"')
+  echo "vision stops: $(grep -c "VISION lost" <<<"$stops")"
+  mkdir -p run && { echo "== $(date -Is) vision=$VISION ${VISION_URL}"; echo "$stops"; } >> run/vision-stops.log
+  dc exec -T jetson bash -c 'echo "vision: $(grep -E "round trip" /tmp/edge.log | tail -1 | cut -d" " -f4-)"; echo "vision warnings: $(grep -c WARNING /tmp/edge.log)"'
 fi
 in_pi 'grep -aE "WARN|ERROR" /tmp/pi.log | grep -aE "mission_manager|can_bridge" | tail -5'
 exit $result

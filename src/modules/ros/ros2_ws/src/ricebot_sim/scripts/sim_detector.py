@@ -63,6 +63,7 @@ class Det(Node):
         self.f = (self.W / 2) / math.tan(cam["hfov"] / 2)
         self.cam_x, self.cam_z, self.pitch = cam["x"], cam["z"], cam["pitch"]
         self.pose = None
+        self.pose_t = 0.0
         self.last_img = None
         self.seq = 0
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -80,6 +81,7 @@ class Det(Node):
     def on_pose(self, m):
         p = m.pose.pose
         self.pose = (p.position.x, p.position.y, yaw_of(p.orientation))
+        self.pose_t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
 
     def on_dyn(self, m):
         for t in m.transforms:
@@ -171,7 +173,7 @@ class Det(Node):
             out.append({"cls": "rice_patch", "conf": round(self.rng.uniform(0.25, 0.5), 3), "box": [u - 20, v - 6, u + 20, v + 6]})
             weak.append(("false", out[-1]))
         self.seq += 1
-        t = self.get_clock().now().nanoseconds / 1e9
+        t = self.pose_t     # when the "picture" was taken, not when it is sent (ADR 0011 §4)
         msg = {"v": 1, "t": t, "seq": self.seq, "w": self.W, "h": self.H, "dets": out}
         self.sock.sendto(json.dumps(msg).encode(), ("127.0.0.1", self.a.port))
         for oid, d in weak:

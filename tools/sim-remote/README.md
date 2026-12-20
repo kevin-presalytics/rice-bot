@@ -12,7 +12,8 @@ laptop: Claude Code ──HTTP /mcp──►  Orin: ricebot-sim-remote ──►
 | Tool | Purpose |
 |---|---|
 | `runner_info` | git commit, docker, vcan0, free disk, active run |
-| `submit_run(config)` | queue a run, returns an id at once. Runs go one at a time (the sim stack is a singleton) |
+| `submit_run(config)` | queue a run, returns an id at once. Runs go one at a time (the sim stack is a singleton); the queue survives a restart of the server |
+| `wait_run(run_ids)`, `queue_status` | block until one of the runs finishes (at most 280 s per call); what is running and waiting |
 | `get_run`, `list_runs`, `get_log`, `cancel_run`, `delete_run` | status, tail of the console log, cancel (recordings are saved first), delete |
 | `get_results` | outcome and the result block `sim.sh` prints (rice collected, run analysis, warnings) + file list |
 | `bag_info`, `bag_topic` | rosbag2 summary; a topic's samples or a numeric `field` series with min/max/mean, downsampled |
@@ -20,7 +21,12 @@ laptop: Claude Code ──HTTP /mcp──►  Orin: ricebot-sim-remote ──►
 
 Bags and CAN logs are read **on the Orin** (pure Python: `rosbags`, `cantools`; no ROS needed), so only small summaries cross the network. Whole files: `GET /runs/<id>/files/<path>` on the same host and port (same token), e.g. `curl -H "Authorization: Bearer $RICEBOT_SIM_TOKEN" -O $BASE/runs/<id>/files/bag/bag_0.mcap`.
 
-`RunConfig` (see `src/ricebot_sim_remote/config.py`) is a closed set of validated knobs mapped onto `sim.sh` options: `variant`, `rtf`, `lockstep_ms`, `camera`, `release`, `soc`, `no_mission`, `mission_file`, `timeout_s`, `bag_topics`, `label`. No free-form shell reaches the Orin.
+`RunConfig` (see `src/ricebot_sim_remote/config.py`) is a closed set of validated knobs mapped onto `sim.sh` options: `variant`, `rtf`, `lockstep_ms`, `camera`, `release`, `soc`, `no_mission`, `mission_file`, `timeout_s`, `bag_topics`, `label`. `ref`, `auto` and `vision` are options too.
+
+## Testing a branch from another machine
+Commit, `git push -u origin <branch>`, then `submit_run` with `ref: <branch>`. The server pins the branch's commit at submit time, checks it out in `../rice-bot.worktrees/sim-runner` (its own checkout is never switched) and runs it under a separate compose project (`ricebot-ref`) with its own build volumes, so the first such run builds everything. Images are rebuilt when `compose.yaml`, a Dockerfile or a toolchain file differs. Settings it needs (`ROS_BASE`, `RENDER_GID`, `NVIDIA_VISIBLE_DEVICES`, `RICEBOT_VISION_TOKEN`) are copied from the main checkout's `.env`. The branch changes the simulated code, not this server.
+
+**This runs code from the pushed branch on the Orin**, with access to Docker: anyone who has the token and can push to the repository can run code on that machine.
 
 ## Orin setup (once)
 ```bash
@@ -33,7 +39,7 @@ uv run ricebot-sim-remote               # 127.0.0.1:9100
 ```
 Server environment: `RICEBOT_SIM_HOST` (default `127.0.0.1`), `RICEBOT_SIM_PORT` (`9100`), `RICEBOT_SIM_TOKEN`, `RICEBOT_SIM_ALLOWED_HOSTS` (Host headers accepted when not on loopback, e.g. `orin.local:9100`), `RICEBOT_REPO`. **It refuses to listen on a non-loopback address without a token.**
 
-The server runs whatever commit is checked out on the Orin: `git pull` there after you push.
+Without `ref` the server runs whatever commit is checked out on the Orin.
 
 ## Client setup (your machine)
 `.agents/mcp.json` registers `ricebot-sim` (generated into `.mcp.json` and `opencode.jsonc`; OpenCode has no env defaults, so export `RICEBOT_SIM_URL` there) with `url: ${RICEBOT_SIM_URL:-http://127.0.0.1:9100/mcp}` and a bearer header from `RICEBOT_SIM_TOKEN`. Pick one:

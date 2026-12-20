@@ -6,19 +6,27 @@ cannot inject commands on the machine that runs the simulation.
 """
 from __future__ import annotations
 
+import os
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 _TOPIC = re.compile(r"^/[A-Za-z0-9_/]+$")
 _PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
 _LABEL = re.compile(r"^[A-Za-z0-9 ._:+-]{0,80}$")
+_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$")
 
 
 class RunConfig(BaseModel):
     """One simulation run (maps onto scripts/sim.sh; defaults match it, except where noted)."""
 
+    ref: Optional[str] = Field(
+        None, description="Branch of the GitHub remote to test, e.g. 'my-feature'. PUSH IT FIRST: the runner fetches "
+        "it from GitHub and never sees local or uncommitted work. Default: whatever is checked out on the sim machine.")
+    auto: bool = Field(False, description="Autonomous mission (sim.sh --auto). Turns the camera on unless camera is set.")
+    vision: Literal["oracle", "remote"] = Field(
+        "oracle", description="With auto: where detection runs. remote = the inference server on the sim machine.")
     variant: Literal["single_level", "master"] = Field(
         "single_level", description="Robot body variant: single_level (whole body under the toe-kick) or master.")
     rtf: float = Field(
@@ -36,6 +44,21 @@ class RunConfig(BaseModel):
     bag_topics: Optional[list[str]] = Field(
         None, description="Topics to record in the rosbag. Default: every topic except image / pointcloud / depth ones.")
     label: str = Field("", description="Free-text note stored with the run (e.g. what this run is testing).")
+
+    @field_validator("ref")
+    @classmethod
+    def _branch(cls, v):
+        if v is not None and (not _REF.match(v) or ".." in v or "//" in v or v.endswith(("/", ".", ".lock"))):
+            raise ValueError("ref: a branch name (letters, digits, . _ - /)")
+        return v
+
+    @model_validator(mode="after")
+    def _combine(self):
+        if self.vision == "remote" and not self.auto:
+            raise ValueError("vision: remote needs auto")
+        if self.auto and "camera" not in self.model_fields_set:
+            self.camera = True
+        return self
 
     @field_validator("mission_file")
     @classmethod
@@ -66,6 +89,10 @@ class RunConfig(BaseModel):
         """Argument vector for scripts/sim.sh (no shell involved: passed to Popen as a list)."""
         a = ["--variant", self.variant, "--rtf", f"{self.rtf:g}", "--lockstep-ms", str(self.lockstep_ms),
              "--soc", f"{self.soc:g}", "--timeout", str(self.timeout_s), "--record", run_id]
+        if self.auto:
+            a.append("--auto")
+        if self.vision == "remote":
+            a += ["--vision", "remote", "--vision-url", os.environ.get("RICEBOT_SIM_VISION_URL", "http://127.0.0.1:9200")]
         if not self.camera:
             a.append("--no-camera")
         if self.release:

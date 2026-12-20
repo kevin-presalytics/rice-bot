@@ -44,7 +44,8 @@ def _rust_nodes(context):
         # ADR 0009: the object layer. Detections arrive from the Nano (the sim's sim_detector.py) over UDP.
         out.append(ExecuteProcess(
             cmd=[os.path.join(bindir, "semantic-map"), "--ros-args", "-p", sim,
-                 "-p", f"map_dir:={lc('map_dir')}", "-p", f"udp_port:={lc('detections_port')}"],
+                 "-p", f"map_dir:={lc('map_dir')}", "-p", f"udp_port:={lc('detections_port')}",
+                 "-p", f"load_saved:={lc('load_objects')}"],
             output="screen", name="semantic_map"))
     return out
 
@@ -71,6 +72,7 @@ def generate_launch_description():
         DeclareLaunchArgument("autonomous", default_value="false"),
         DeclareLaunchArgument("semantic_map", default_value="false"),
         DeclareLaunchArgument("detections_port", default_value="5800"),
+        DeclareLaunchArgument("load_objects", default_value="false"),   # start from the saved object layer
         DeclareLaunchArgument("nav2", default_value="true"),
         DeclareLaunchArgument("bond_timeout", default_value="4.0"),
 

@@ -14,8 +14,9 @@ The exploded view adds temporary links in a group named "_Exploded_TEMP" and hid
 the originals. Any other view, or "Reset", removes them. Don't save the document
 while it's exploded.
 
-Install: Macro > Macros... > choose this file > Execute (or add it to a toolbar via
-Tools > Customize > Macros).
+Install: link this file into FreeCAD's macro folder (Edit > Preferences > Python >
+Macro shows the path), then Macro > Macros... > Execute, or add it to a toolbar via
+Tools > Customize > Macros.
 """
 import json
 import os
@@ -25,7 +26,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 DOC_NAME = "rice_bot"
-HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else ""
+HERE = os.path.dirname(os.path.realpath(__file__)) if "__file__" in globals() else ""
 TEMP_GROUP = "_Exploded_TEMP"
 
 # Explode offsets per top-level printed/envelope sub-group label (mm).
@@ -94,11 +95,32 @@ def clear_temp(doc):
         doc.recompute()
 
 
+def view_3d():
+    """The document's 3D view, brought to the front.
+
+    ActiveView is not enough: the model can open with a TechDraw page in front,
+    which has no camera or clipping plane.
+    """
+    v = Gui.getDocument(DOC_NAME).mdiViewsOfType("Gui::View3DInventor")[0]
+    Gui.getMainWindow().setActiveWindow(v)
+    return v
+
+
 def clear_clip():
     try:
-        Gui.ActiveDocument.ActiveView.toggleClippingPlane(0)
+        view_3d().toggleClippingPlane(0)
     except Exception:
         pass
+
+
+def show_body_tips(doc):
+    """A shown PartDesign body draws nothing if all its features are hidden (the
+    shell panels are saved that way), so show the tip of any such body."""
+    for o in doc.Objects:
+        if o.TypeId != "PartDesign::Body" or not o.ViewObject.Visibility or o.Tip is None:
+            continue
+        if not any(f.ViewObject.Visibility for f in o.Group if f.isDerivedFrom("PartDesign::Feature")):
+            o.Tip.ViewObject.Visibility = True
 
 
 def apply_visibility(doc, data, view):
@@ -121,6 +143,7 @@ def apply_visibility(doc, data, view):
                 o.ViewObject.Visibility = base[o.Name]
             except Exception:
                 pass
+    show_body_tips(doc)
     for lbl in view.get("hide_groups", []):
         g = _by_label(doc, lbl)
         if g is None:
@@ -145,7 +168,7 @@ def apply_visibility(doc, data, view):
 
 
 def apply_camera(view):
-    v = Gui.ActiveDocument.ActiveView
+    v = view_3d()
     cam = view.get("camera")
     if cam:
         v.setCamera(cam)
@@ -170,7 +193,7 @@ def apply_section(view):
            "y": App.Rotation(App.Vector(1, 0, 0), 90),  # verified on screen: shows the cut, viewed from robot right
            "z": App.Rotation()}[axis]
     pos = App.Vector(*(off if a == axis else 0.0 for a in "xyz"))
-    Gui.ActiveDocument.ActiveView.toggleClippingPlane(1, False, True, App.Placement(pos, rot))
+    view_3d().toggleClippingPlane(1, False, True, App.Placement(pos, rot))
 
 
 def apply_explode(doc, view):
@@ -214,7 +237,6 @@ def apply_view(name):
         App.Console.PrintError("RiceBotViews: no view %r\n" % name)
         return
     App.setActiveDocument(doc.Name)
-    Gui.ActiveDocument = Gui.getDocument(doc.Name)
     clear_temp(doc)
     clear_clip()
     apply_visibility(doc, data, view)
@@ -227,7 +249,7 @@ def apply_view(name):
 def save_current(name, note=""):
     doc = _doc()
     data = load_views()
-    v = Gui.ActiveDocument.ActiveView
+    v = view_3d()
     visible = [o.Name for o in doc.Objects
                if o.Name != TEMP_GROUP and getattr(o, "ViewObject", None) and o.ViewObject.Visibility]
     data["views"] = [x for x in data["views"] if x["name"] != name]

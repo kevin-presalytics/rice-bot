@@ -337,7 +337,7 @@ def findings():
 <li>ToF cables need 5 wires (SDA, SCL, XSHUT, 3V3, GND): XH 5-pin, not the XH 4-pin of the sizing script. The vacuum carrier now has 5 connectors.</li>
 <li>Drawn sizes (my spacing, not the minimum): A {sizes[0][1]:.0f} x {sizes[0][2]:.0f} mm, B {sizes[1][1]:.0f} x {sizes[1][2]:.0f} mm, C {sizes[2][1]:.0f} x {sizes[2][2]:.0f} mm, against sized 111 x 81, 87 x 64, 69 x 51. B and C came out larger because the pins and plugs are placed with room for wiring. The CAD must be checked against these before the R 258 carriers are called final.</li></ul>
 <h2>Assumed, to verify against the purchased parts</h2><ul>
-<li>ESP32-C6-DevKitC-1: pin names and order are from the Espressif user guide (J1 and J3, 16 pins each). Which header is on which side and where pin 1 sits are not stated in text: both rows are drawn pin 1 at the left, USB at the left end. Check the silkscreen.</li>
+<li>ESP32-C6-DevKitC-1: pin names and order are from the Espressif user guide (J1 and J3, 16 pins each). Which header is on which side and where pin 1 sits are not stated in text: both rows are drawn pin 1 at the left. The vendor table lists 3V3 first and 5V last, so I assume the pin 1 end is the antenna end and the USB ports are at the right (5V) end: the module antenna then overhangs the left board edge. Verify on the board. USB (flashing) access at the right end must be kept clear.</li>
 <li>SuperMini: pin order from one third-party page; row spacing (6 holes) assumed. SN65HVD230 module: pin order (3V3, GND, D, R, CANH, CANL) assumed, boards vary. 2N7002 and AO3400 are SOT-23 parts: they need a SOT-23-to-DIP adapter or a TO-92 swap, and the G/S/D order drawn is assumed.</li>
 <li>JST-XH/GH and part sizes are the assumed ones in carrier_sizing.py. Resistor values marked PROPOSED are not in the pin map.</li>
 <li>Termination is not drawn: the SN65HVD230 boards, hub and CANable terminations need a bench check (ADR 0013).</li></ul></div>'''
@@ -400,3 +400,27 @@ def export_all():
         assert nodes==links,(b.key,nodes,links)
         print(f'carrier_{b.key}.net: {len(comps)} components, {nn} nets, {nodes} pin links')
 if __name__=='__main__': export_all()
+
+# ---------------------------------------------------------------- JSON for the CAD (mm, board corner = origin, component side up)
+import json
+H_ABOVE={'dk':8.5+12.0,'mod':8.5+4.0,'con':7.0,'r':3.0}   # ASSUMED heights above the board top face (socket 8.5 + module)
+def layout_json():
+    out={}
+    for b in boards:
+        items=[]
+        for kind,x1,y1,x2,y2,lab in b.outl:
+            ref,_,val=lab.partition(' ')
+            k=kind
+            h=H_ABOVE[kind]
+            if ref=='U7': h=8.5+5.0
+            if ref.startswith('Q'): h=6.0
+            if 'GH' in val: h=5.0
+            if ref.startswith('C') and kind=='r': h=5.0
+            X1,X2=sorted(((x1+0.5)*2.54,(x2+0.5)*2.54)); Y1,Y2=sorted(((y1+0.5)*2.54,(y2+0.5)*2.54))
+            if kind=='r': X1-=1.5;X2+=1.5;Y1-=1.5;Y2+=1.5
+            items.append(dict(ref=b.key+'_'+ref,kind=k,label=val,x1=round(X1,2),x2=round(X2,2),y1=round(Y1,2),y2=round(Y2,2),h_above_board=h))
+            assert X1>=-3.0 and X2<=b.W*2.54+0.1 and Y1>=-0.1 and Y2<=b.H*2.54+0.1,(b.key,ref,X1,X2,Y1,Y2)
+        out[b.key]=dict(title=b.title,size_x=round(b.W*2.54,1),size_y=round(b.H*2.54,1),board_t=1.6,underside_clear=3.0,items=items,
+          note="x right, y down (as in the PDF, component side up); X1<0 for a DevKit means the antenna overhang past the board edge is NOT included in the box; all heights ASSUMED")
+    (HERE/'carriers_layout.json').write_text(json.dumps(out,indent=1))
+if __name__=='__main__': layout_json()

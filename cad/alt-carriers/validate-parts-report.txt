@@ -1,0 +1,53 @@
+printlib loaded
+part              shape sketch fit (mm)     wall min / thin area     overhang  sloped/ceil(bridged/unbr.) support  holes
+SwingArm_L        ok    ok     70x39x29     1.22 / 0.0 mm2           13        10 / 4 (4/0)               no       D4 shoulder pivot x1, M3 clearance x4
+ArmBracket_L      ok    ok     29x37x28     2.55 / 0.0 mm2           177       22 / 155 (21/135)          yes      M3 PT pilot x2, M3 insert x1
+SwingArm_R        ok    ok     70x39x29     1.22 / 0.0 mm2           13        10 / 4 (4/0)               no       D4 shoulder pivot x1, M3 clearance x4
+ArmBracket_R      ok    ok     29x37x28     2.55 / 0.0 mm2           177       22 / 155 (21/135)          yes      M3 PT pilot x2, M3 insert x1
+ToFMount_L        ok    ok     20x15x7      2.43 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+ToFMount_R        ok    ok     20x15x7      2.43 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+BasePlate_RR      ok    ok     99x112x51    2.36 / 0.0 mm2           97        17 / 80 (1/79)             yes      M3 clearance x3, M3 insert x2
+BasePlate_RL      ok    ok     120x185x51   2.00 / 0.0 mm2           80        0 / 80 (0/80)              yes      M3 clearance x3, M3 insert x3
+BasePlate_FR      ok    ok     178x150x51   1.60 / 0.0 mm2           0         0 / 0 (0/0)                no       M2.5 PT pilot x2, M3 clearance x5, M3 insert x7
+BasePlate_FC      FAIL  ok     178x218x51   1.60 / 0.0 mm2           0         0 / 0 (0/0)                no       M2 PT pilot x2, M2.5 PT pilot x2, M3 clearance x23, M3 insert x1
+BasePlate_FL      ok    ok     178x148x51   1.60 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 clearance x10, M3 insert x5
+BasePlate_RC      ok    ok     122x141x51   2.00 / 0.0 mm2           0         0 / 0 (0/0)                no       M2 PT pilot x6, M3 clearance x5, M3 insert x3
+SeamStrap_1       ok    ok     24x12x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_2       ok    ok     24x12x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_3       ok    ok     24x12x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_4       ok    ok     24x12x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_5       ok    ok     24x12x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_6       ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_7       ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_8       ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_9       ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_10      ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_11      ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+SeamStrap_12      ok    ok     12x24x7      4.80 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x2
+NozzleDuct        ok    ok     76x45x65     2.40 / 0.0 mm2           2880      86 / 2795 (1664/1131)      yes      M3 PT pilot x2
+RiserDuct         ok    ok     95x47x131    1.20 / 0.0 mm2           2840      60 / 2780 (947/1833)       yes      M3 insert x2
+Bin               ok    ok     52x144x45    1.90 / 0.0 mm2           186       0 / 186 (0/186)            yes      
+FanBox            ok    ok     123x79x47    1.40 / 0.0 mm2           1798      0 / 1798 (0/1798)          yes      M3 PT pilot x3
+BumperGuide_L     ok    ok     16x18x10     1.62 / 0.0 mm2           38        21 / 17 (17/0)             no       M3 PT pilot x2, M3 insert x1
+BumperGuide_R     ok    ok     16x18x10     1.62 / 0.0 mm2           38        21 / 17 (17/0)             no       M3 PT pilot x2, M3 insert x1
+SwitchMount_L     ok    ok     16x20x10     2.42 / 0.0 mm2           9         0 / 9 (9/0)                no       M2 PT pilot x2, M3 PT pilot x2
+SwitchMount_R     ok    ok     16x20x10     2.42 / 0.0 mm2           9         0 / 9 (9/0)                no       M2 PT pilot x2, M3 PT pilot x2
+Bumper_L          ok    ok     66x126x26    2.40 / 0.0 mm2           17        0 / 17 (14/4)              no       M3 PT pilot x2
+Bumper_LO         ok    ok     66x132x38    2.38 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x1
+Bumper_R          ok    ok     66x126x26    2.40 / 0.0 mm2           17        0 / 17 (14/4)              no       M3 PT pilot x2
+Bumper_RO         ok    ok     66x132x38    2.38 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 PT pilot x1
+BumperSplice      ok    ok     16x32x2      2.40 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 clearance x2
+BumperSplice_L    ok    ok     16x30x2      2.40 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 clearance x2
+BumperSplice_R    ok    ok     16x30x2      2.40 / 0.0 mm2           0         0 / 0 (0/0)                no       M3 clearance x2
+LidarCup          ok    ok     69x80x22     1.20 / 0.0 mm2           418       80 / 339 (81/258)          yes      M2 PT pilot x4, M2.5 clearance x4, M3 insert x4
+BinHatch          ok    ok     57x149x6     1.50 / 0.0 mm2           313       0 / 313 (313/0)            no       
+TopPlate_RR       ok    ok     127x134x26   1.20 / 0.0 mm2           152       0 / 152 (72/80)            yes      M2 PT pilot x1, M3 clearance x3
+TopPlate_RC       ok    ok     146x113x29   1.20 / 0.0 mm2           84        0 / 84 (84/0)              no       M3 clearance x3
+TopPlate_RL       ok    ok     146x217x21   1.20 / 0.0 mm2           1207      0 / 1207 (72/1135)         yes      M2 PT pilot x2, M3 clearance x3
+TopPlate_FL       ok    ok     154x196x17   1.20 / 0.0 mm2           213       0 / 213 (149/64)           yes      M2 PT pilot x3, M3 clearance x5
+TopPlate_FR       ok    ok     154x140x10   2.00 / 0.0 mm2           144       0 / 144 (144/0)            no       M2 PT pilot x3, M2.5 PT pilot x4, M3 clearance x6
+TopPlate_FC       ok    ok     154x180x14   1.20 / 0.0 mm2           205       0 / 205 (173/32)           no       M2 PT pilot x3, M3 clearance x5
+EStopPanel        ok    ok     44x46x11     2.80 / 0.0 mm2           27        20 / 7 (7/0)               no       M3 PT pilot x2
+hole totals over all parts: D4 shoulder pivot 2, M2 PT pilot 28, M2.5 PT pilot 8, M2.5 clearance 4, M3 PT pilot 53, M3 clearance 88, M3 insert 31
+SUMMARY 48 parts: 47 pass, 1 fail [('BasePlate_FC', ['shape'])]; 12 need supports: ['ArmBracket_L', 'ArmBracket_R', 'BasePlate_RR', 'BasePlate_RL', 'NozzleDuct', 'RiserDuct', 'Bin', 'FanBox', 'LidarCup', 'TopPlate_RR', 'TopPlate_RL', 'TopPlate_FL']
+

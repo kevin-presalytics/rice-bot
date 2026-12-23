@@ -1,7 +1,7 @@
 # Single-level alt: visibility + colours (GUI only, re-runnable). Envelopes coloured by kind, printed parts by group,
 # keep-outs hidden (set SHOW_KO = True before running to show them transparent).
 import FreeCAD as App, FreeCADGui as Gui
-doc = App.getDocument("rice_bot_carriers")
+doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 SHOW_KO = globals().get("SHOW_KO", False)
 COL = {"Env_Drive": (0.25, 0.25, 0.28), "Env_Compute": (0.10, 0.45, 0.20), "Env_Sensors": (0.15, 0.35, 0.75),
        "Env_CAN_Nodes": (0.55, 0.20, 0.65), "Env_Power": (0.85, 0.55, 0.10), "Env_Vacuum": (0.20, 0.60, 0.65),

@@ -1,0 +1,15 @@
+neighbour,part_here,part_there,gap_mm,x,y,z
+Chassis,CANable2,TopPlate_RC,0.0,-143.7,-47.1,51.1
+Chassis,CanHub,BasePlate_FC,0.0,-120.6,97.8,29.9
+Chassis,CarrierLower_Board,BasePlate_RC,0.0,-148.2,17.6,24.9
+Chassis,JetsonNano,BasePlate_FR,0.0,-110.7,-143.4,28.9
+Chassis,JetsonNano,BasePlate_FC,0.0,-110.7,-57.5,28.9
+Chassis,RaspberryPi4B,TopPlate_FR,0.0,16.1,-215.2,68.6
+Chassis,CarrierLower_XH25,BasePlate_RC,1.969,-230.6,-87.9,24.9
+Drivetrain,JetsonNano,SwingArm_R,1.685,-50.9,-108.5,40.1
+Power,CarrierLower_Board,Riser_1,0.0,-151.3,15.1,26.6
+Power,CarrierLower_Board,Riser_2,0.0,-151.3,-81.5,26.6
+Power,CarrierLower_Board,Riser_3,0.0,-222.4,15.1,26.6
+Power,CarrierLower_Board,Riser_4,0.0,-217.3,-81.5,26.6
+Power,CarrierLower_DevKit_Sensor,Riser_3,0.54,-221.9,15.1,47.0
+Power,CarrierLower_DevKit_Sensor_Header2,Riser_3,1.081,-221.4,14.6,26.6

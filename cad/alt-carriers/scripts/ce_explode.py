@@ -3,9 +3,16 @@
 import os, re, FreeCAD as App, FreeCADGui as Gui, Part
 from PySide import QtWidgets
 V = App.Vector
-src = App.getDocument("rice_bot_carriers")
-IMG = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/images/"
-exec(open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/ca_lib.py").read().split("def walk_solids")[0].split("import math")[0]) if False else None
+src = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
+IMG = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/images/"
+# Subsystem package: set SUB = 'CHS' ... before running; only that subsystem's parts are drawn, PNGs go to packages/<name>/images/exploded*.png
+SUB = globals().get("SUB", None)
+if SUB:
+    import json
+    _M = json.load(open("/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/subassemblies.json"))
+    IMG = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/packages/%s/images/" % _M["subsystems"][SUB]["folder"]
+    os.makedirs(IMG, exist_ok=True)
+exec(open("/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/scripts/ca_lib.py").read().split("def walk_solids")[0].split("import math")[0]) if False else None
 def leaves():
     """(name, holder, shape, colour) of every component under Envelopes / Printed (links and parts with their global placement)."""
     out = []
@@ -59,6 +66,7 @@ def build(view):
     tmp = App.getDocument("rice_bot_exploded_tmp") if "rice_bot_exploded_tmp" in App.listDocuments() else App.newDocument("rice_bot_exploded_tmp")
     for o in list(tmp.Objects): tmp.removeObject(o.Name)
     for n, holder, s, col in leaves():
+        if SUB and _M["solids"].get(n + "@" + holder, _M["solids"].get(n))["subsystem"] != SUB: continue
         if view == "main": dz = main_dz(n, holder)
         else:
             if not (n.startswith(("CarrierLower", "CarrierUpper", "Riser_", "CanHub")) or n == "BasePlate_RC"): continue
@@ -78,8 +86,8 @@ def shots(view, names):
     v = Gui.ActiveDocument.ActiveView
     for suffix, fn in names:
         getattr(v, fn)(); v.fitAll(); Gui.updateGui()
-        v.saveImage(IMG + "exploded-%s%s.png" % (view, suffix), 1600, 1100 if suffix != "-side" else 900, "White"); print("saved exploded-%s%s" % (view, suffix))
+        v.saveImage(IMG + ("exploded%s.png" % suffix if SUB else "exploded-%s%s.png" % (view, suffix)), 1600, 1100 if suffix != "-side" else 900, "White"); print("saved exploded-%s%s" % (view, suffix))
 VIEW = globals().get("VIEW", "main")
 build(VIEW)
 shots(VIEW, [("", "viewIsometric"), ("-side", "viewFront")] if VIEW == "main" else [("", "viewIsometric"), ("-side", "viewFront"), ("-top", "viewTop")])
-if globals().get("CLOSE", True): App.closeDocument("rice_bot_exploded_tmp"); Gui.setActiveDocument("rice_bot_carriers")
+if globals().get("CLOSE", True): App.closeDocument("rice_bot_exploded_tmp"); Gui.setActiveDocument(src.Name)

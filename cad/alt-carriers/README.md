@@ -39,6 +39,17 @@ interferences, all design checks pass except the four open issues (below). See `
 - Rear right: lower/upper carrier stack (x -234.6..-148.2, y -94.2..17.6, top Z 72.15), power switch and charge jack.
 - Left: CAN hub and vacuum carrier hung under the top plate (x -131.7..-45.3, y 78.0..133.9), Qi board (8, 171), fuse block, e-stop in the wall; FET and INA180 modules hung at (-35, 170) and (-35, 190).
 
+## Subassemblies and drawing packages (added 2026-12-20)
+
+The model is split into six subsystems: **Chassis, Drivetrain, Vacuum, Power, Electronics, Sensing**. In `rice-bot-carriers.FCStd` they are
+`Subassemblies/<name>` (one `App::Part` each, identity placement, holding `App::Link`s to the parts, which stay in `Envelopes/` and `Printed/`), so
+no position, shape, export or check changed. `subassemblies.json` assigns every solid (193) and every BOM item (P, B, H) to exactly one
+subsystem (shared items such as screw kits, perfboard parts and connectors carry a split by quantity); guessed assignments are flagged there.
+Each subsystem has an independent drawing package in [`packages/<name>/`](packages/README.md): images (iso with the rest ghosted, orthographic,
+exploded), three drawing sheets with their own drawing number (RB-CHS / DRV / VAC / PWR / ELE / SEN -001..003), a subsystem BOM and
+`interfaces.md` (neighbours, mounting faces, fasteners, connectors, cables). Scripts: `scripts/sub_*.py`, `scripts/sub_package.sh`. The sheet
+date is now set by the generator (`z_pages.py`, `TODAY`); the six full-model sheets in `drawings/` were regenerated with 2026-12-20.
+
 ## Checks (saved file, re-run 2026-12-17)
 
 | Check | Result |

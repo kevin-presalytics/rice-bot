@@ -4,7 +4,7 @@
 # Run: python3 tools/fc.py cad/scripts/physics_report.py   (rice-bot.FCStd open)
 import FreeCAD as App, Part
 V = App.Vector
-doc = App.getDocument("rice_bot_carriers")
+doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 PROPS = ["Mass", "MassSource", "Material", "Density", "Datasheet", "SimCollision"]
 HELPERS = {"WheelBlank_L", "WheelRecess_L"}           # construction solids, not components
 

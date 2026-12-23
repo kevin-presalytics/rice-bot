@@ -4,9 +4,9 @@
 import FreeCAD as App, Part, Mesh, MeshPart, math
 V = App.Vector
 try:
-    doc = App.getDocument("rice_bot_carriers")
+    doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 except Exception:  # headless run: open the saved file
-    doc = App.openDocument("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/rice-bot-carriers.FCStd")
+    doc = App.openDocument("/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/rice-bot-carriers.FCStd")
 gP = lambda a: float(doc.Params.get(a))
 
 def printed_parts():

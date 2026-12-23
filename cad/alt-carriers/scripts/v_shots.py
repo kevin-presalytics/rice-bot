@@ -1,11 +1,11 @@
 # Single-level alt: screenshots (GUI). Writes PNGs to SHOT_DIR (default: cad/alt-carriers/images/all).
 import os, FreeCAD as App, FreeCADGui as Gui
 from PySide import QtWidgets
-D = globals().get("SHOT_DIR", "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/images/all"); os.makedirs(D, exist_ok=True)
+D = globals().get("SHOT_DIR", "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/images/all"); os.makedirs(D, exist_ok=True)
 mw = Gui.getMainWindow(); mdi = mw.findChild(QtWidgets.QMdiArea)
 for w in mdi.subWindowList():
     if w.windowTitle().startswith("rice_bot_carriers") and "Drawing" not in w.windowTitle() and "SL_" not in w.windowTitle(): mdi.setActiveSubWindow(w)
-V = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/v_vis.py"
+V = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/scripts/v_vis.py"
 TOP = ("TopPlate_FL", "TopPlate_FR", "TopPlate_RL", "TopPlate_RR", "BinHatch")
 def vis(hide=()):
     g = {"HIDE": hide}; exec(open(V).read(), g)
@@ -24,7 +24,7 @@ import FreeCAD
 keep = set(TOP) | {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226",
                    "SensorNode_ESP32C6", "SensorNode_SN65HVD230", "VacuumNode_ESP32C6mini", "VacuumNode_SN65HVD230", "QiReceiverBoard", "WS7040_Driver",
                    "LidarCup", "Lidar_C1"}
-doc = App.getDocument("rice_bot_carriers")
+doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 hide = [o.Name for o in doc.Objects if hasattr(o, "Shape") and o.Name not in keep and (o.TypeId == "PartDesign::Body" or o.InList and any(
         p.TypeId == "App::DocumentObjectGroup" for p in o.InList))] + ["DriveUnit_L", "DriveUnit_R", "Camera_IMX219", "Bumper_R"]
 shot("top-plate-underside", "Bottom", hide)

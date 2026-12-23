@@ -24,7 +24,7 @@ import time
 import FreeCAD as App
 import Part
 
-ROOT = "/home/kevin/projects/rice-bot.worktrees/carriers-cad"
+ROOT = "/home/kevin/projects/rice-bot.worktrees/subassemblies"
 PATH = os.environ.get("RB_FCSTD", os.path.join(ROOT, "cad/alt-carriers/rice-bot-carriers.FCStd"))
 OUT = os.environ.get("RB_OUT", os.path.join(ROOT, "cad/alt-carriers/interference-report"))
 TOL = float(os.environ.get("RB_TOL", "1.0"))
@@ -33,7 +33,7 @@ if HEADLESS:
     doc = App.openDocument(PATH)
     doc.recompute()
 else:
-    doc = App.getDocument("rice_bot_carriers")
+    doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 WRITE = HEADLESS or os.environ.get("RB_WRITE") == "1"
 
 # Intentional contacts: (part A, part B) -> reason. Names are object Labels; '*' prefix match with fnmatch.
@@ -96,7 +96,7 @@ walk(doc.getObject("Printed"), comps, ["Printed"])
 walk(doc.getObject("KeepOuts"), kos, ["KeepOuts"])
 
 # ---- sweep: every other solid in the document
-EXCL_GROUPS = ("KeepOuts", "Reference", "Construction", "SL_Drawings", "Drawings")
+EXCL_GROUPS = ("KeepOuts", "Reference", "Construction", "SL_Drawings", "Drawings", "Subassemblies")
 EXCL = set()
 def _excl(o):
     if o.Name in EXCL: return

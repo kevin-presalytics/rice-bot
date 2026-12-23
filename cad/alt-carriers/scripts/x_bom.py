@@ -3,9 +3,9 @@
 Writes cad/alt-carriers/exports/bom.csv, bom.md and drawings/build/bom.json (rows for the BOM sheets)."""
 import csv, json, os
 import FreeCAD as App
-ROOT = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers"
+ROOT = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers"
 try:
-    doc = App.getDocument("rice_bot_carriers")
+    doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 except Exception:
     doc = App.openDocument(ROOT + "/rice-bot-carriers.FCStd"); doc.recompute()
 exec(open(ROOT + "/scripts/printlib.py").read())

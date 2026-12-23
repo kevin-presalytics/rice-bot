@@ -23,7 +23,7 @@
 #     Insert and pilot walls vs the minimum: insert_walls.py.
 #  7. Physics group complete (Mass > 0, MassSource, Material, Density, Datasheet, SimCollision)
 import time
-exec(open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/printlib.py").read())
+exec(open("/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/scripts/printlib.py").read())
 HOLE = {"Params.m3_clear": ("M3 clearance", 3.4), "Params.insert_dia": ("M3 insert", 4.0), "Params.m25_insert_dia": ("M2.5 insert", 3.6),
         "Params.m2_insert_dia": ("M2 insert", 3.2), "Params.caster_insert_dia": ("M2 insert", 3.2), "Params.m2_tap_dia": ("M2 PT pilot", 1.6),
         "Params.st_m3_pilot": ("M3 PT pilot", 2.4), "Params.st_m25_pilot": ("M2.5 PT pilot", 2.0), "Params.st_m2_pilot": ("M2 PT pilot", 1.6),

@@ -1,9 +1,10 @@
 """Single-level alt: BOM from the model (read-only on the model). Headless:
   ~/Apps/FreeCAD_1.1.3-Linux-x86_64-py311.AppImage freecadcmd cad/alt-single-level/scripts/x_bom.py
 Writes cad/alt-single-level/exports/bom.csv, bom.md and drawings/build/bom.json (rows for the BOM sheets)."""
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import csv, json, os
 import FreeCAD as App
-ROOT = "/home/kevin/projects/rice-bot/cad/alt-single-level"
+ROOT = RB_WT + "/cad/alt-single-level"
 try:
     doc = App.getDocument("rice_bot_single_level")
 except Exception:
@@ -39,6 +40,6 @@ L += ["| " + " | ".join(str(x).replace("|", "/") for x in r) + " |" for r in row
 L += ["", "**Modeled mass total: %.0f g** (%d printed parts, %d bought items, %d hardware items)." % (
     tot, len(PRINTED), len(BOUGHT), len(HARDWARE))]
 open(ROOT + "/exports/bom.md", "w").write("\n".join(L) + "\n")
-os.makedirs(ROOT + "/drawings/build", exist_ok=True)
-json.dump({"header": H, "rows": rows, "total": tot}, open(ROOT + "/drawings/build/bom.json", "w"), indent=0)
+os.makedirs(ROOT + "/../out/alt-single-level/build", exist_ok=True)
+json.dump({"header": H, "rows": rows, "total": tot}, open(ROOT + "/../out/alt-single-level/build/bom.json", "w"), indent=0)
 print("BOM rows", len(rows), "total %.0f g" % tot)

@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, perfboard update: rebuild the carrier envelopes from the hole-level layouts (cad/alt-carriers/carriers_layout.json,
 # boards A lower 111.8 x 86.4, B upper 101.6 x 76.2, C vacuum 86.4 x 55.9). Replaces cb_carriers.py's carriers (the hub stays).
 # Run: cad/alt-carriers/scripts/bk.sh cad/alt-carriers/scripts/cb2_perfboard.py     (backup first; idempotent)

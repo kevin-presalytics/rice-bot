@@ -15,7 +15,9 @@ Writes cad/alt-carriers/checks-report.md.
 import math, os
 import FreeCAD as App, Part
 V = App.Vector
-PATH = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/rice-bot-carriers.FCStd"
+import builtins as _rb_b
+RB_WT = getattr(_rb_b, "RB_WT", None) or os.environ["RB_WT"]    # worktree root, set by cad/scripts/regen.py
+PATH = RB_WT + "/cad/alt-carriers/rice-bot-carriers.FCStd"
 try:
     doc = App.getDocument("rice_bot_carriers")
 except Exception:
@@ -29,21 +31,10 @@ def res(name, ok, detail):
     RES.append((name, "PASS" if ok else "FAIL", detail)); print("%-34s %s  %s" % (name, "PASS" if ok else "FAIL", detail))
 
 # ---------------------------------------------------------------- solids
-def walk(grp, out):
-    for o in grp.Group:
-        if o.TypeId == "App::DocumentObjectGroup":
-            walk(o, out)
-        elif o.isDerivedFrom("App::Link") or (o.isDerivedFrom("App::Part") and not o.isDerivedFrom("PartDesign::Body")):
-            tgt = o.getLinkedObject(True); mem = set(c.Name for c in tgt.Group); sfx = "" if tgt is o else " [%s]" % o.Label
-            for ch in tgt.Group:
-                if not hasattr(ch, "Shape") or ch.TypeId.startswith(("Sketcher", "App::Origin")): continue
-                if any(u.Name in mem and u.TypeId in ("Part::Cut", "Part::Fuse", "Part::Common") for u in ch.InList): continue
-                s = Part.getShape(o, ch.Name + ".", needSubElement=True, transform=True)
-                if not s.isNull() and s.Solids: out.append((ch.Label + sfx, s))
-        elif o.TypeId == "PartDesign::Body" or (hasattr(o, "Shape") and not o.isDerivedFrom("PartDesign::Feature")):
-            if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Label, o.Shape))
-SOL = []
-walk(doc.Envelopes, SOL); walk(doc.Printed, SOL)
+_sl = {}; exec(open(RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)     # parts() / part_shapes() helpers
+# every solid tagged with a PartSource: bought stand-ins first, then the printed parts (order of part-order.json)
+SOL = [(o.Label + ("" if top is o or top.TypeId == "App::Part" else " [%s]" % top.Label), s)
+       for o, top, s in sorted(_sl["part_shapes"](doc), key=lambda t: _sl["source_of"](t[0]) == "printed")]
 
 # 1-2 height / scan plane
 top = P("top_plate_top"); scan = P("lidar_scan_z") if doc.Params.getCellFromAlias("lidar_scan_z") else P("lidar_base_z") + P("lidar_scan_offset")
@@ -64,7 +55,7 @@ def rmax(s):
 rr = sorted(((rmax(s), n) for n, s in SOL), reverse=True)
 res("Turning circle", rr[0][0] <= R + 1e-3, "max radius %.2f (%s), turn_radius %.1f; next: %s" % (rr[0][0], rr[0][1], R, ", ".join("%s %.1f" % (n, r) for r, n in rr[1:4])))
 # 4 physics
-exec(open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/physics_report.py").read().replace(
+exec(open(RB_WT + "/cad/alt-carriers/scripts/physics_report.py").read().replace(
     'doc = App.getDocument("rice_bot_carriers")', ''), globals())
 rows, mt, cg, IT = PHYS
 res("Physics properties complete", not missing and not no_phys, "missing %s; solids without Physics %s" % (missing, no_phys))
@@ -218,12 +209,7 @@ for bd in ("Relay_Socket", "FuseBlock"):
 res("Board mounts", ok_m, "%d boards checked (holes: XY 0.1; cradles: fit_clear %.2f +-0.05)" % (len(MNT), fc))
 
 # 7 bed fit (print orientation recorded by s_print_props.py)
-pp = []
-def pwalk(g):
-    for c in g.Group:
-        if c.TypeId == "App::DocumentObjectGroup": pwalk(c)
-        elif c.TypeId in ("PartDesign::Body", "Part::Mirroring"): pp.append(c)
-pwalk(doc.Printed)
+pp = _sl["parts"](doc, source="printed")      # model-tree order
 bed = []
 for o in pp:
     s = o.Shape.copy(); r = o.PrintRotation; s.rotate(V(0, 0, 0), r.Axis, math.degrees(r.Angle)); b = s.BoundBox
@@ -242,7 +228,7 @@ L += ["", "## Air path", ""] + rep_air + ["", "Bin internal volume: %.0f ml." % 
 L += ["", "## Bed fit (print orientation)", "", "| Part | X | Y | Z | Fits 220 x 220 |", "|---|---|---|---|---|"] + \
      ["| %s | %.1f | %.1f | %.1f | %s |" % (n, x, y, z, "yes" if ok else "NO") for n, x, y, z, ok in bed]
 import os as _os
-_n = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/checks_notes.txt"
-open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/checks-report.md", "w").write("\n".join(L) + "\n" + (open(_n).read() if _os.path.exists(_n) else ""))
+_n = RB_WT + "/cad/alt-carriers/scripts/checks_notes.txt"
+open(os.environ.get("RB_CHECKS_REPORT", RB_WT + "/cad/alt-carriers/checks-report.md"), "w").write("\n".join(L) + "\n" + (open(_n).read() if _os.path.exists(_n) else ""))
 print("report written")
 CHK = dict(mt=mt, cg=cg, amin=amin, binvol=binvol, rr=rr, hi=hi, lid=lid, tip=tip, share=share)

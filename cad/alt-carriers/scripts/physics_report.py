@@ -44,15 +44,9 @@ for o in doc.Objects:
     if miss: missing.append((o.Name, miss))
 # solids that should carry physics but don't
 have = {r[0] for r in rows}
-def walk(g):
-    for c in g.Group:
-        if c.TypeId in ("App::DocumentObjectGroup", "App::Part"):
-            yield from walk(c)
-        elif c.Name not in have and c.Name not in HELPERS and hasattr(c, "Shape") and c.Shape.Solids:
-            if c.TypeId == "Part::Mirroring" and c.Source and c.Source.Name in have and False:
-                continue
-            yield c.Name
-no_phys = [n for grp in ("Envelopes", "Printed") if doc.getObject(grp) for n in walk(doc.getObject(grp))]
+import builtins as _rb_b, os as _rb_o
+_sl = {}; exec(open((getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]) + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)   # parts() helper
+no_phys = [o.Name for o in _sl["parts"](doc) if o.Name not in have and o.Name not in HELPERS]   # every tagged solid must carry the Physics group
 
 print("%-24s %8s %9s %7s  %-24s %s" % ("component", "mass g", "vol cm3", "rho", "CoM (x, y, z) mm", "Ixx Iyy Izz (g mm^2) about CoM"))
 for n, m, v, rho, c, I, src, sc in sorted(rows, key=lambda r: -r[1]):

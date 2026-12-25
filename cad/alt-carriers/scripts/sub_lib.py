@@ -101,24 +101,78 @@ def rule(name):
     return None, 0
 
 
-def comps(doc):
-    """(key, top-level object name, global shape) for every solid under Printed/ and Envelopes/ (same set as y_drawings.py)."""
+def source_of(o):
+    """The PartSource property of a part (printed / bought / hardware / assumed-envelope), or None if o is not a tagged solid.
+    The property is called PartSource on every part (not Source), because Part::Mirroring already owns a property Source
+    (the mirrored object): one name for all, so a direct o.PartSource never depends on the object type (ADR 0015)."""
+    v = getattr(o, "PartSource", None) if "PartSource" in o.PropertiesList and "Subsystem" in o.PropertiesList else None
+    return v if isinstance(v, str) else None
+
+
+def _is_sub(o):
+    """True for a Sub_* subsystem container (App::Part with the Code / DrawingPrefix properties made by sub_build.py)."""
+    return o.TypeId == "App::Part" and "Code" in o.PropertiesList and "DrawingPrefix" in o.PropertiesList
+
+
+def _tree_order(doc):
+    """{object name: position} of a depth-first walk over the model tree (groups and App::Part are entered, Bodies are not)."""
+    pos = {}
+    def walk(o):
+        if o.Name in pos: return
+        pos[o.Name] = len(pos)
+        if o.TypeId in ("App::DocumentObjectGroup", "App::Part"):
+            for c in o.Group: walk(c)
+    for r in doc.RootObjects: walk(r)
+    return pos
+
+
+def _order():
+    """{part name: rank} from part-order.json: the order the parts were listed in before the model tree was split by subsystem
+    (printed parts first, then the others). The printed-part numbers P01.. of the BOM and the row order of the reports follow it."""
+    try: return {n: i for i, n in enumerate(json.load(open(ROOT + "/part-order.json")))}
+    except FileNotFoundError: return {}
+
+
+def parts(doc, source=None, subsystem=None, verified=None):
+    """The tagged solid objects of the model (the 183 document objects behind the 193 solids), filtered by their properties (group "Part"):
+    source (str or list of str: printed / bought / hardware / assumed-envelope), subsystem (CHS DRV VAC PWR ELE SEN, str or list),
+    verified (bool). None = no filter. Works headless and in the GUI (document objects only, no group names).
+    Order: printed parts first, then the others, each in the order of part-order.json (a part not listed there follows, in model-tree order);
+    the order does not depend on which Sub_* container a part sits in, so P01.. numbers and report rows stay stable."""
+    want = lambda v, w: w is None or (v in w if isinstance(w, (list, tuple, set, frozenset)) else v == w)
     out = []
-    def walk(grp):
-        for o in grp.Group:
-            if o.TypeId == "App::DocumentObjectGroup":
-                walk(o); continue
-            if o.isDerivedFrom("App::Link") or (o.isDerivedFrom("App::Part") and not o.isDerivedFrom("PartDesign::Body")):
-                tgt = o.getLinkedObject(True); mem = set(c.Name for c in tgt.Group)
-                for ch in tgt.Group:
-                    if not hasattr(ch, "Shape") or ch.TypeId.startswith(("Sketcher", "App::Origin")): continue
-                    if any(u.Name in mem and u.TypeId in ("Part::Cut", "Part::Fuse", "Part::Common") for u in ch.InList): continue
-                    s = Part.getShape(o, ch.Name + ".", needSubElement=True, transform=True)
-                    if not s.isNull() and s.Solids: out.append((ch.Name if tgt is o else ch.Name + "@" + o.Name, o.Name, s))
-            elif o.TypeId == "PartDesign::Body" or (hasattr(o, "Shape") and not o.isDerivedFrom("PartDesign::Feature")):
-                if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Name, o.Name, o.Shape.copy()))
-    walk(doc.Printed); walk(doc.Envelopes)
+    for o in doc.Objects:
+        s = source_of(o)
+        if s is None: continue
+        if want(s, source) and want(o.Subsystem, subsystem) and (verified is None or bool(o.Verified) == verified): out.append(o)
+    pos = _tree_order(doc); rank = _order()
+    out.sort(key=lambda o: (source_of(o) != "printed", rank.get(o.Name, 1 << 20), pos.get(o.Name, 1 << 30)))
     return out
+
+
+def part_shapes(doc):
+    """[(solid object, top-level object, global shape)] for every solid, in parts() order. The top-level object is the solid itself, or,
+    for a solid inside an App::Part holder (drive unit, camera), the holder and every App::Link to it (DriveUnit_R): the same solid is then
+    listed once per holder (keys Name and Name@DriveUnit_R). The Sub_* subsystem containers are NOT holders: they only group."""
+    pos = _tree_order(doc); rank = _order(); items = []; hrank = {}      # hrank: rank of a holder = rank of its first child
+    for o in parts(doc):
+        src = source_of(o)
+        holder = next((h for h in o.InList if h.TypeId == "App::Part" and o in h.Group and not _is_sub(h)), None)
+        if holder is None:
+            if not o.Shape.isNull() and o.Shape.Solids: items.append(((src != "printed", rank.get(o.Name, 1 << 20), pos.get(o.Name, 1 << 30), len(items)), o, o, o.Shape.copy()))
+            continue
+        hr = hrank.setdefault(holder.Name, rank.get(o.Name, 1 << 20))
+        for k, top in enumerate([holder] + [l for l in doc.Objects if l.TypeId == "App::Link" and l.LinkedObject == holder]):
+            s = Part.getShape(top, o.Name + ".", needSubElement=True, transform=True)      # holder first, then its links (all of the left unit, then the right one)
+            if not s.isNull() and s.Solids: items.append(((src != "printed", hr + 0.5 * min(k, 1), pos.get(top.Name, 1 << 30), len(items)), o, top, s))
+    items.sort(key=lambda t: t[0])
+    return [(o, top, s) for _, o, top, s in items]
+
+
+def comps(doc):
+    """(key, top-level object name, global shape) for every solid (same set as y_drawings.py), found through parts().
+    Key = object Name, or Name@Link for a drive-unit child seen through the right-hand link."""
+    return [(o.Name if top is o or top.TypeId == "App::Part" else o.Name + "@" + top.Name, top.Name, s) for o, top, s in part_shapes(doc)]
 
 
 def load_manifest():

@@ -4,19 +4,19 @@ import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or 
 import os, FreeCAD as App, FreeCADGui as Gui
 from PySide import QtWidgets
 D_IMG = RB_WT + "/cad/out/alt-carriers/images/"; os.makedirs(D_IMG, exist_ok=True)
-doc = App.getDocument("rice_bot_carriers"); Gui.setActiveDocument("rice_bot_carriers")
+_DN = getattr(_rb_b, "RB_DOC", "rice_bot_carriers")
+doc = App.getDocument(_DN); Gui.setActiveDocument(_DN)
 mw = Gui.getMainWindow(); mdi = mw.findChild(QtWidgets.QMdiArea)
 for w in mdi.subWindowList():
-    if w.windowTitle().startswith("rice_bot_carriers") and "Drawing" not in w.windowTitle() and "SL_" not in w.windowTitle(): mdi.setActiveSubWindow(w); break
-VIS = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/v_vis.py"
+    if w.windowTitle().startswith(_DN) and "Drawing" not in w.windowTitle() and "SL_" not in w.windowTitle(): mdi.setActiveSubWindow(w); break
+VIS = RB_WT + "/cad/alt-carriers/scripts/v_vis.py"
+_sl = {}; exec(open(RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)     # parts() / part_shapes()
 TOPN = ["TopPlate_%s" % t for t in ("RR", "RC", "RL", "FR", "FC", "FL")] + ["BinHatch"]
 def leaves():
+    """The top-level object of every part (the part itself, or its holder / link: DriveUnit_L, DriveUnit_R, Camera_IMX219), found by property."""
     out = []
-    def walk(g):
-        for o in g.Group:
-            if o.TypeId == "App::DocumentObjectGroup": walk(o)
-            elif o.ViewObject is not None: out.append(o)
-    for n in ("Envelopes", "Printed"): walk(doc.getObject(n))
+    for _o, top, _s in _sl["part_shapes"](doc):
+        if top.ViewObject is not None and top not in out: out.append(top)
     return out
 def vis(hide=(), only=None):
     exec(open(VIS).read(), {"HIDE": set()})
@@ -32,9 +32,10 @@ def shot(name, view="Isometric", hide=(), only=None, focus=None, w=1600, h=1100)
         for n in focus: Gui.Selection.addSelection(doc.getObject(n))
         Gui.SendMsgToActiveView("ViewSelection"); Gui.Selection.clearSelection()
     Gui.updateGui(); v.saveImage(os.path.join(D_IMG, name + ".png"), w, h, "White"); print("saved", name)
-STACK = [o.Name for o in doc.Env_Carriers.Group if o.Name.startswith(("CarrierLower", "CarrierUpper", "Riser"))]
-VACC = [o.Name for o in doc.Env_Carriers.Group if o.Name.startswith("CarrierVac")]
-HUB = [o.Name for o in doc.Env_Carriers.Group if o.Name.startswith("CanHub")]
+_pn = [o.Name for o in _sl["parts"](doc)]
+STACK = [n for n in _pn if n.startswith(("CarrierLower", "CarrierUpper", "Riser"))]
+VACC = [n for n in _pn if n.startswith("CarrierVac")]
+HUB = [n for n in _pn if n.startswith("CanHub")]
 HANGERS = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "FET_Fan", "INA180_Fan", "QiReceiverBoard", "WS7040_Driver",
            "Charger25Click", "CANable2", "LidarCup", "Lidar_C1", "BinHatch"} | set(VACC)
 def under(n): return n in HANGERS or n.startswith("TopPlate_") or n.startswith("Bumper")

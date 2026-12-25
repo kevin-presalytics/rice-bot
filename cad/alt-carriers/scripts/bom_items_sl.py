@@ -5,8 +5,10 @@ PT = 'PT-style thread-forming screw for plastics (30 deg, EJOT PT / WN 1411 type
 # (2026-12-02 fastening rule; insert_walls.py: M3 insert 24; PT pilots M3 39, M2.5 8, M2 18).
 PRINTED = []     # filled by x_bom.py from printlib.printed_parts() (48 printed bodies in the carriers variant)
 
-import re as _re0
-_names0 = [o.Name for o in doc.Env_Carriers.Group]
+import re as _re0, builtins as _b0, os as _o0
+_sl0 = {}; exec(open((getattr(_b0, "RB_WT", None) or _o0.environ["RB_WT"]) + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl0)   # parts() helper
+_bought0 = [o.Name for o in _sl0["parts"](doc, source=["bought", "assumed-envelope"])]      # the bought stand-ins, in model-tree order
+_names0 = _bought0
 _hdr = sorted(n for n in _names0 if "_Header" in n)
 _disc = [n for n in _names0 if _re0.match(r"Carrier(Lower|Upper|Vac)_[RCQ]\d+$", n)]
 BOUGHT = [
@@ -67,9 +69,9 @@ BOUGHT = [
  ("B49", "Pre-filter mesh (fine)", 1, "5.4", "fine mesh, cut to fit", [], 0, "not modeled"),
 ]
 
-# ---- carriers variant: connectors counted from the model (Env_Carriers), ADR 0013 connector schedule; sizes and masses ASSUMED
+# ---- carriers variant: connectors counted from the model (the bought stand-ins, sub_lib.parts), ADR 0013 connector schedule; sizes and masses ASSUMED
 import re as _re
-_names = [o.Name for o in doc.Env_Carriers.Group]
+_names = _bought0
 _CONN = [("XH2", "JST-XH 2-pin header", "bumpers, wheel-drop, LED, NTC; ADR 0013 rows 2, 12, 16, 17"),
          ("XH3", "JST-XH 3-pin header", "blower PWM / tach / EN; ADR 0013 row 11"),
          ("XH4", "JST-XH 4-pin header", "encoders; ADR 0013 row 8"),

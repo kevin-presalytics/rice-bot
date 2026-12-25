@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Single-level alt, step w: foam seals.
 # 1. Deletes 4 leftover master objects (Gasket_DuctBin_Outer/_Hole, Gasket_FanInlet_Outer/_Hole): their Cuts were pruned
 #    in step a, they still followed master Params and sat inside RiserDuct / TopPlate / WS7040 (no single-level meaning:

@@ -10,24 +10,21 @@ from the open end); the wall = length of the first material segment along the ra
 Read-only. Run in the live FreeCAD (python3 tools/fc.py cad/scripts/insert_walls.py, resumable: run until SUMMARY)
 or headless: AppImage freecadcmd cad/scripts/insert_walls.py (reads the saved file).
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import math, time, re
 import FreeCAD as App, Part
 V = App.Vector
 try:
-    doc = App.getDocument("rice_bot_carriers")
+    doc = App.getDocument(getattr(_rb_b, "RB_DOC", "rice_bot_carriers"))
 except Exception:
-    doc = App.openDocument("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/rice-bot-carriers.FCStd")
+    doc = App.openDocument(RB_WT + "/cad/alt-carriers/rice-bot-carriers.FCStd")
 SH = doc.Params
 P = lambda a: float(getattr(SH.get(a), "Value", SH.get(a)))
 TYPES = [("M3", P("insert_dia"), P("insert_len"), P("m3_insert_wall") if SH.getCellFromAlias("m3_insert_wall") else 1.6),
          ("M2", P("m2_insert_dia"), P("m2_insert_len"), P("m2_insert_wall") if SH.getCellFromAlias("m2_insert_wall") else 1.3),
          ("M2.5", P("m25_insert_dia"), P("insert_len"), P("m25_insert_wall") if SH.getCellFromAlias("m25_insert_wall") else 1.2)]   # M2.5: owner's 1.6 (ruthex dims to confirm)
-PRINTED = []
-def walk(g):
-    for c in g.Group:
-        if c.TypeId == "App::DocumentObjectGroup": walk(c)
-        elif c.TypeId in ("PartDesign::Body", "Part::Mirroring") and c.Shape.Solids: PRINTED.append(c)
-walk(doc.getObject("Printed"))
+_sl = {}; exec(open(RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)     # parts(): the printed parts, found by property (ADR 0015)
+PRINTED = [c for c in _sl["parts"](doc, source="printed") if c.TypeId in ("PartDesign::Body", "Part::Mirroring") and c.Shape.Solids]
 if globals().get("IW_RESET", True) or "_IW" not in globals():
     _IW = {"done": set(), "rows": [], "pil": []}
 IW_RESET = False

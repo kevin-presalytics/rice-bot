@@ -16,7 +16,7 @@ def addp(name, val, unit, note):
 SKIP_OBS = {"ScanPlane", "CameraView", "BumperZone", "QiMetalFree"}
 obs = []
 _s = []
-for g in ("Envelopes", "KeepOuts"): walk_solids(doc.getObject(g), _s)
+_s += part_solids(doc, source=ENV_SOURCES); walk_solids(doc.getObject("KeepOuts"), _s)    # bought parts + keep-outs
 for n_, s_ in _s:
     if n_ in SKIP_OBS or n_.startswith(("Antenna", "Seal")): continue
     b = s_.BoundBox
@@ -36,7 +36,7 @@ M = 3.5
 XFRONT = X("plate_front_x")
 UNDER = []     # everything that occupies the strap layer under the base plate (z 14.05 .. 20.95): wheels, motors, nozzle duct, caster, keep-outs
 _all = []
-for g_ in ("Envelopes", "KeepOuts"): walk_solids(doc.getObject(g_), _all)
+_all += part_solids(doc, source=ENV_SOURCES); walk_solids(doc.getObject("KeepOuts"), _all)    # bought parts + keep-outs
 for n_ in ("NozzleDuct", "SwingArm_L", "SwingArm_R", "ArmBracket_L", "ArmBracket_R", "SwitchMount_L", "SwitchMount_R", "RiserDuct", "FanBox", "ToFMount_L", "ToFMount_R", "BumperGuide_L", "BumperGuide_R"):
     o_ = doc.getObject(n_)
     if o_ is not None: _all.append((n_, o_.Shape))

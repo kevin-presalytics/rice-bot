@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Single-level alt, step j: base plate in four pieces (each fits the 220 x 220 bed), outer wall integrated.
 # Load sl_lib.py first (same session). Then run once per piece:
 #   python3 tools/fc.py -c "PIECE='RL'; exec(open('/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/j_baseplate.py').read())"

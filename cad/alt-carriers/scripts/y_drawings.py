@@ -56,24 +56,10 @@ FONT = "osifont, DejaVu Sans, sans-serif"
 ONLY = os.environ.get("Y_ONLY", "envelope,exploded,bom").split(",")
 
 # ------------------------------------------------------------------ model shapes
+_sl = {}; exec(open(ROOT + "/scripts/sub_lib.py").read(), _sl)     # parts() helper: every solid tagged with a PartSource
 def comps():
-    """(name, group label, global shape) for every component under Printed/ and Envelopes/."""
-    out = []
-    def walk(grp, top):
-        for o in grp.Group:
-            if o.TypeId == "App::DocumentObjectGroup":
-                walk(o, top); continue
-            if o.isDerivedFrom("App::Link") or (o.isDerivedFrom("App::Part") and not o.isDerivedFrom("PartDesign::Body")):
-                tgt = o.getLinkedObject(True); mem = set(c.Name for c in tgt.Group)
-                for ch in tgt.Group:
-                    if not hasattr(ch, "Shape") or ch.TypeId.startswith(("Sketcher", "App::Origin")): continue
-                    if any(u.Name in mem and u.TypeId in ("Part::Cut", "Part::Fuse", "Part::Common") for u in ch.InList): continue
-                    s = Part.getShape(o, ch.Name + ".", needSubElement=True, transform=True)
-                    if not s.isNull() and s.Solids: out.append((ch.Name if tgt is o else ch.Name + "@" + o.Name, o.Name, s))
-            elif o.TypeId == "PartDesign::Body" or (hasattr(o, "Shape") and not o.isDerivedFrom("PartDesign::Feature")):
-                if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Name, o.Name, o.Shape.copy()))
-    walk(doc.Printed, "Printed"); walk(doc.Envelopes, "Envelopes")
-    return out
+    """(key, top-level object name, global shape) for every solid: printed parts first, then the bought stand-ins (sub_lib.comps)."""
+    return _sl["comps"](doc)
 ALL = comps()
 SH_FULL = {n: s for n, h, s in ALL}
 if SUB:

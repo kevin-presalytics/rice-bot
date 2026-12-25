@@ -1,6 +1,6 @@
 kind,part_a,group_a,part_b,group_b,volume_mm3,note
-intentional,EStop_Body,Envelopes/Power,EStopPanel,Printed/Printed_Power,675.54,panel mount: the e-stop bushing passes through the 22.3 mm panel hole (envelope is a plain cylinder)
-intentional,WS7040_Blower,Envelopes/Vacuum,WS7040_Outlet,Envelopes/Vacuum,9065.28,same bought assembly (blower volute + outlet stub)
-keep-out,PiPortCables,KeepOuts,BasePlate_FR,Printed/Chassis,1826.54,
-keep-out,PiPortCables,KeepOuts,Bumper_RO,Printed/Upper,73.29,
-keep-out,PiUSBC_PowerCable,KeepOuts,RaspberryPi4B,Envelopes/Compute,42.48,
+intentional,EStop_Body,Subassemblies/Power,EStopPanel,Subassemblies/Power,675.54,panel mount: the e-stop bushing passes through the 22.3 mm panel hole (envelope is a plain cylinder)
+intentional,WS7040_Blower,Subassemblies/Vacuum,WS7040_Outlet,Subassemblies/Vacuum,9065.28,same bought assembly (blower volute + outlet stub)
+keep-out,PiPortCables,KeepOuts,BasePlate_FR,Subassemblies/Chassis,1826.54,
+keep-out,PiPortCables,KeepOuts,Bumper_RO,Subassemblies/Chassis,73.29,
+keep-out,PiUSBC_PowerCable,KeepOuts,RaspberryPi4B,Subassemblies/Electronics,42.48,

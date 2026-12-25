@@ -8,9 +8,9 @@ Run headless (writes the report):
 Run in the live GUI session for a quick look (no report written unless RB_WRITE=1):
   python3 tools/fc.py cad/alt-carriers/scripts/interference.py
 
-Components = every solid under Envelopes/ and Printed/ (PartDesign bodies, Part primitives, the drive units'
-children with their global placement, the camera App::Part), PLUS a sweep of every other solid in the document
-(stray objects in no group, or in any other group), so nothing can hide. Excluded: KeepOuts/ (tested separately),
+Components = every solid with a PartSource property (sub_lib.parts / part_shapes: PartDesign bodies, Part primitives, the drive units'
+children with their global placement, the camera App::Part), which sit in the Subassemblies/Sub_* containers (ADR 0015), PLUS a sweep
+of every other solid in the document (stray objects in no group, or in any other group), so nothing can hide. Excluded: KeepOuts/ (tested separately),
 Reference/, Construction/, drawing groups, exploded helpers, PartDesign features inside bodies, and objects consumed
 as inputs by another feature (boolean operands, extrusion profiles, mirror sources already listed). Stray solids are
 listed in the report and fail the check. Every pair whose bounding boxes overlap is tested
@@ -24,7 +24,9 @@ import time
 import FreeCAD as App
 import Part
 
-ROOT = "/home/kevin/projects/rice-bot.worktrees/subassemblies"
+import builtins as _rb_b
+RB_WT = getattr(_rb_b, "RB_WT", None) or os.environ["RB_WT"]    # worktree root, set by cad/scripts/regen.py
+ROOT = RB_WT
 PATH = os.environ.get("RB_FCSTD", os.path.join(ROOT, "cad/alt-carriers/rice-bot-carriers.FCStd"))
 OUT = os.environ.get("RB_OUT", os.path.join(ROOT, "cad/alt-carriers/interference-report"))
 TOL = float(os.environ.get("RB_TOL", "1.0"))
@@ -90,13 +92,26 @@ def walk(grp, out, path, items=None):
             out.append((o.Label, "/".join(path), o.Shape.copy()))
 
 
+# components = every solid tagged with a PartSource (sub_lib.parts / part_shapes), bought stand-ins first, then the printed parts
+# (order of part-order.json); the group column is the chain of model-tree groups above the part (Subassemblies/<subsystem>)
+_sl = {}; exec(open(RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)
+def _gpath(o):
+    names = []
+    while True:
+        p = next((x for x in o.InList if (x.TypeId == "App::DocumentObjectGroup" or _sl["_is_sub"](x)) and o in x.Group), None)
+        if p is None: return names
+        names.insert(0, p.Label); o = p
+PRINTED_LABELS = set(o.Label for o in _sl["parts"](doc, source="printed"))
 comps, kos = [], []
-walk(doc.getObject("Envelopes"), comps, ["Envelopes"])
-walk(doc.getObject("Printed"), comps, ["Printed"])
+_ps = _sl["part_shapes"](doc)
+for _o, _top, _s in sorted(_ps, key=lambda t: _sl["source_of"](t[0]) == "printed"):    # stable: non-printed first
+    SEEN.update((_o.Name, _top.Name))
+    comps.append((_o.Label + ("" if _top is _o or _top.TypeId == "App::Part" else " [%s]" % _top.Label),
+                  "/".join(_gpath(_top) + ([] if _top is _o else [_top.Label])), _s))
 walk(doc.getObject("KeepOuts"), kos, ["KeepOuts"])
 
 # ---- sweep: every other solid in the document
-EXCL_GROUPS = ("KeepOuts", "Reference", "Construction", "SL_Drawings", "Drawings", "Subassemblies")
+EXCL_GROUPS = ("KeepOuts", "Reference", "Construction", "SL_Drawings", "Drawings")      # the Subassemblies containers hold the parts: they are swept (ADR 0015)
 EXCL = set()
 def _excl(o):
     if o.Name in EXCL: return
@@ -115,8 +130,10 @@ for o in doc.Objects:
         continue
     if o.isDerivedFrom("PartDesign::Feature") and not o.isDerivedFrom("PartDesign::Body"):
         continue
-    if o.getParentGeoFeatureGroup() is not None:
-        continue  # member of a Body / App::Part: handled through its container
+    if _sl["_is_sub"](o):
+        continue  # a Sub_* subsystem container: its members are swept one by one
+    if o.getParentGeoFeatureGroup() is not None and not _sl["_is_sub"](o.getParentGeoFeatureGroup()):
+        continue  # member of a Body / App::Part: handled through its container (a member of a Sub_* container is swept)
     if any(u.TypeId not in CONSUMERS_IGNORED for u in o.InList):
         continue  # input of another feature (boolean operand, profile, link target, mirror source)
     if o.isDerivedFrom("App::Part") or o.isDerivedFrom("App::Link") or (hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Solids):
@@ -124,7 +141,7 @@ for o in doc.Objects:
 n0 = len(comps)
 walk(None, comps, ["(no group)"], items=stray_objs)
 STRAY = [c[0] for c in comps[n0:]]
-print("stray solids outside Envelopes/ and Printed/:", STRAY)
+print("stray solids (no PartSource property):", STRAY)
 print("components:", len(comps), "keep-outs:", len(kos))
 
 # keep-out owners: a keep-out may touch the part it belongs to (prefix of the keep-out name)
@@ -158,7 +175,7 @@ def owner_ok(ko, comp, group):
     for pat in KO_OWNER.get(ko, []):
         if fnmatch.fnmatch(comp, pat):
             return True
-    if ko in KO_PASS and group.startswith("Printed"):
+    if ko in KO_PASS and comp in PRINTED_LABELS:       # printed parts (PartSource = printed), formerly: group starts with "Printed"
         return True
     return False
 
@@ -218,7 +235,7 @@ if WRITE:
         f.write("# Carriers variant (R 258) interference report\n\n")
         f.write("Generated by `cad/alt-carriers/scripts/interference.py` on `%s`.\n\n" % os.path.basename(PATH))
         f.write("- Components checked: %d (every solid in the document except KeepOuts/Reference/Construction/drawings and feature inputs; drive-unit children included)\n" % len(comps))
-        f.write("- **Stray solids outside Envelopes/ and Printed/: %d** %s\n" % (len(STRAY), ", ".join(STRAY)))
+        f.write("- **Stray solids without a PartSource property: %d** %s\n" % (len(STRAY), ", ".join(STRAY)))
         f.write("- Pairs with overlapping bounding boxes (boolean-tested): %d\n- Tolerance: %.1f mm³\n" % (checked, TOL))
         f.write("- **Unintended interferences: %d**\n- Intentional contacts: %d\n- Keep-out violations: %d (keep-outs tested: %d)\n\n" % (
             len(hits), len(allowed_hits), len(ko_hits), len(kos)))

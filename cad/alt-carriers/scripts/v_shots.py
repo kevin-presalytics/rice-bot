@@ -30,8 +30,8 @@ keep = set(TOP) | {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36
                    "SensorNode_ESP32C6", "SensorNode_SN65HVD230", "VacuumNode_ESP32C6mini", "VacuumNode_SN65HVD230", "QiReceiverBoard", "WS7040_Driver",
                    "LidarCup", "Lidar_C1"}
 doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
-hide = [o.Name for o in doc.Objects if hasattr(o, "Shape") and o.Name not in keep and (o.TypeId == "PartDesign::Body" or o.InList and any(
-        p.TypeId == "App::DocumentObjectGroup" for p in o.InList))] + ["DriveUnit_L", "DriveUnit_R", "Camera_IMX219", "Bumper_R"]
+_sl = {}; exec(open(RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)     # part_shapes(): the top-level object of every part, found by property (ADR 0015)
+hide = [t.Name for _o, t, _s in _sl["part_shapes"](doc) if t.Name not in keep] + ["DriveUnit_L", "DriveUnit_R", "Camera_IMX219", "Bumper_R"]
 shot("top-plate-underside", "Bottom", hide)
 shot("iso-top-plate-hidden", "Isometric", TOP)
 vis()

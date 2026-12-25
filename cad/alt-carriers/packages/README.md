@@ -1,8 +1,8 @@
 # Subsystem drawing packages (carriers variant R 258)
 
 The carriers model is split into six functional subsystems. Each has its own package here, so a subsystem can be reviewed, printed,
-bought and assembled on its own. **The model is unchanged**: the subassemblies are `App::Part` containers of links in
-`rice-bot-carriers.FCStd` (`Subassemblies/`), every part keeps its position, and the exports, interference check and physics are the same.
+bought and assembled on its own. **The model geometry is unchanged**: the subassemblies are the six `App::Part` containers `Subassemblies/Sub_<name>` in
+`rice-bot-carriers.FCStd`, which hold the real parts (ADR 0015; no links), every part keeps its position, and the exports, interference check and physics are the same.
 
 | Subsystem | Folder | Drawing numbers | Solids | Printed | Mass (BOM) | What is in it |
 |---|---|---|---|---|---|---|
@@ -16,6 +16,17 @@ bought and assembled on its own. **The model is unchanged**: the subassemblies a
 Totals: 193 solids, 47 printed parts, 3188 g in the six packages (physics report: 3189 g). The full BOM (`exports/bom.csv`, 3171 g) lists the
 lot items (header strips, perfboard discretes, connectors) as quantity 1 with the mass of one piece; the packages count every modeled piece, which
 accounts for the 17 g difference. Items that are not modeled (cables, wire, fuses, tape) are counted in the subsystem that uses them.
+
+## The model tree and the properties
+
+Each part carries three properties (property group `Part`): `PartSource` (`printed` / `bought` / `hardware` / `assumed-envelope`; named `PartSource`
+and not `Source` because `Part::Mirroring` already owns a property `Source`), `Subsystem` (`CHS` `DRV` `VAC` `PWR` `ELE` `SEN`) and `Verified`
+(true only for a datasheet or vendor-model size). The container of a part is the one of its `Subsystem`.
+
+- **Toggle a subsystem in the GUI:** select `Sub_<name>` in the tree and press `Space`; exactly that subsystem disappears or appears, the others stay.
+- **Filter in a script:** `exec(open("cad/alt-carriers/scripts/sub_lib.py").read())`, then `parts(doc, source="printed", subsystem="VAC")` (any combination;
+  values or lists; `verified=False` for the stand-ins that still need a real size). `part_shapes(doc)` gives the global shapes.
+- Full description: `../README.md`, section "Model tree".
 
 ## Contents of a package (`packages/<subsystem>/`)
 

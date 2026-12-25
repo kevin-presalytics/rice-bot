@@ -4,8 +4,9 @@ The originals stay where they are (Envelopes/, Printed/), so every script that w
 GUI session (visibility is stored in the saved file):  python3 tools/fc.py cad/alt-carriers/scripts/sub_build.py
 Needs subassemblies.json (sub_manifest.py). Idempotent: existing links are reused. Does NOT save the document.
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os
-exec(open(os.environ.get("RB_CARRIERS", "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers") + "/scripts/sub_lib.py").read())
+exec(open(os.environ.get("RB_CARRIERS", RB_WT + "/cad/alt-carriers") + "/scripts/sub_lib.py").read())
 import FreeCADGui as Gui
 doc = getdoc(); M = load_manifest()
 assert os.path.dirname(os.path.abspath(doc.FileName)) == ROOT, doc.FileName      # never touch the other worktree's copy

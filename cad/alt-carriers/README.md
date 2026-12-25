@@ -48,7 +48,11 @@ subsystem (shared items such as screw kits, perfboard parts and connectors carry
 Each subsystem has an independent drawing package in [`packages/<name>/`](packages/README.md): images (iso with the rest ghosted, orthographic,
 exploded), three drawing sheets with their own drawing number (RB-CHS / DRV / VAC / PWR / ELE / SEN -001..003), a subsystem BOM and
 `interfaces.md` (neighbours, mounting faces, fasteners, connectors, cables). Scripts: `scripts/sub_*.py`, `scripts/sub_package.sh`. The sheet
-date is now set by the generator (`z_pages.py`, `TODAY`); the six full-model sheets in `drawings/` were regenerated with 2026-12-20.
+date is the day the sheets are generated (`z_pages.py`).
+
+**Generated images and sheets are not in git.** Every PNG, PDF and SVG (views, the six full-model sheets, the per-subsystem packages) is written to the
+gitignored `cad/out/alt-carriers/` and rebuilt from the model by `python3 cad/scripts/regen.py carriers` (see that file for the steps and what each needs).
+The BOM / interface text files in `packages/<name>/` stay in git.
 
 ## Checks (saved file, re-run 2026-12-17)
 
@@ -82,10 +86,10 @@ and stack screw lengths, hand-placed power switch and charge jack, plus the plac
 
 ## Files
 
-- Images (1600 px, white): `images/iso.png`, `top-plate-hidden.png`, `top-plate-hidden-top.png`,
+- Images (1600 px, white; generated into `cad/out/alt-carriers/images/`, not in git): `iso.png`, `top-plate-hidden.png`, `top-plate-hidden-top.png`,
   `top-plate-underside.png`, `stack-closeup.png`, `stack-closeup-top.png`, `vac-carrier-closeup.png`, `hub-closeup.png`,
   `side-right.png`, `front.png`. Exploded: `exploded-main.png` (+ `-side`), `exploded-stack.png` (+ `-side`, `-top`).
-- Drawings (PDF + PNG + SVG, titled R258 / 516 mm): `drawings/envelope-drawing`, `exploded-drawing`, `bom-sheet-1..4`.
+- Drawings (PDF + PNG + SVG, titled R258 / 516 mm; generated into `cad/out/alt-carriers/drawings/`, not in git): `envelope-drawing`, `exploded-drawing`, `bom-sheet-1..4`.
 - BOM: `exports/bom.csv`, `exports/bom.md`. Exports: `exports/stl/` (print orientation), `exports/step/`.
 - Re-plan the plates after any layout change: `scripts/rebuild_plates.sh`. Shots: `scripts/ca_shots.py`; exploded views:
   `scripts/ce_explode.py`; drawings: `scripts/y_drawings.py` then `scripts/z_pages.py` (one page per call).

@@ -6,20 +6,21 @@
 #
 # Subsystem packages: set SUB = 'CHS' | 'DRV' | 'VAC' | 'PWR' | 'ELE' | 'SEN' as well (and run y_drawings.py with Y_SUB=<code> first).
 # The page is then built in a TEMPORARY document (rice_bot_pkg_tmp, never saved, closed at the end), so the model is not touched,
-# and exported to packages/<folder>/drawings/. Title block: subsystem name, drawing number RB-<code>-001 (views) / 002 (exploded) / 003 (BOM).
+# and exported to cad/out/alt-carriers/packages/<folder>/drawings/. Title block: subsystem name, drawing number RB-<code>-001 (views) / 002 (exploded) / 003 (BOM).
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import json, os
 import FreeCAD as App, FreeCADGui as Gui, TechDrawGui
-TODAY = "2026-12-20"                      # date of issue in the title block (was a stale constant 2026-12-13)
+import datetime; TODAY = datetime.date.today().isoformat()   # date of issue in the title block
 DATE = TODAY
 SUB = globals().get("SUB", None)
 mdoc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
-ROOT = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad"
+ROOT = RB_WT + "/cad"
 if SUB:
     MAN = json.load(open(ROOT + "/alt-carriers/subassemblies.json"))
-    SN = MAN["subsystems"][SUB]["name"]; FD = ROOT + "/alt-carriers/packages/" + MAN["subsystems"][SUB]["folder"]
+    SN = MAN["subsystems"][SUB]["name"]; FD = ROOT + "/out/alt-carriers/packages/" + MAN["subsystems"][SUB]["folder"]
     B = FD + "/build/"; OUTD = FD + "/drawings/"; os.makedirs(OUTD, exist_ok=True)
 else:
-    B = ROOT + "/alt-carriers/drawings/build/"; OUTD = ROOT + "/alt-carriers/drawings/"
+    B = ROOT + "/out/alt-carriers/build/"; OUTD = ROOT + "/out/alt-carriers/drawings/"; os.makedirs(OUTD, exist_ok=True)
 COMMON = {"creator": "Rice-Bot CAD (FC 1.1.3)", "approval_person": "-", "legal_owner_1": "", "legal_owner_2": "", "legal_owner_3": "",
           "legal_owner_4": "", "language_code": "EN", "general_tolerances": "-", "date_of_issue": DATE, "revision_index": "A"}
 nb = len([f for f in os.listdir(B) if f.startswith("bom-") and f.endswith(".svg")])
@@ -41,7 +42,7 @@ if SUB:
                                    drawing_number=pre + "-003", sheet_number="%d / %d" % (k, nb), part_material="see Material column", scale="-"))
     doc = App.newDocument("rice_bot_pkg_tmp")
 else:
-    doc = mdoc
+    doc = App.newDocument("rice_bot_pkg_tmp")   # temporary too: regenerating sheets must not modify the model file
     SPEC = {"exploded": ("CA_Exploded_Drawing", "A3_RiceBot_NoProjection.svg", "exploded-drawing",
                          dict(title="Rice-Bot R258 - Exploded assy", document_type="Exploded assembly, isometric",
                               drawing_number="RB-CA-DRW-001", sheet_number="1 / 1", part_material="see BOM", scale="see note"))}
@@ -80,9 +81,5 @@ for i in range(30): Gui.updateGui()
 out = OUTD + base
 TechDrawGui.exportPageAsPdf(pg, out + ".pdf")
 TechDrawGui.exportPageAsSvg(pg, out + ".svg")
-if SUB:
-    App.closeDocument(doc.Name); Gui.setActiveDocument(mdoc.Name)
-else:
-    assert os.path.dirname(os.path.abspath(doc.FileName)) == os.path.join(ROOT, "alt-carriers"), doc.FileName
-    doc.save()
+App.closeDocument(doc.Name); Gui.setActiveDocument(mdoc.Name)
 print("exported", out, "date", DATE)

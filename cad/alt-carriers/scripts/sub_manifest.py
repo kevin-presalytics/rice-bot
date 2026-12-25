@@ -1,13 +1,14 @@
 """Write cad/alt-carriers/subassemblies.json: every solid (193) and every BOM item (P*, B*, H*) mapped to a subsystem.
-Read-only on the model. Needs drawings/build/bom.json (run x_bom.py first). GUI or headless:
+Read-only on the model. Needs cad/out/alt-carriers/build/bom.json (run x_bom.py first). GUI or headless:
   python3 tools/fc.py cad/alt-carriers/scripts/sub_manifest.py
 Assertions: every solid is assigned exactly once; every BOM item is covered and its split sums to its quantity.
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os
-exec(open(os.environ.get("RB_CARRIERS", "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers") + "/scripts/sub_lib.py").read())
+exec(open(os.environ.get("RB_CARRIERS", RB_WT + "/cad/alt-carriers") + "/scripts/sub_lib.py").read())
 import collections
 doc = getdoc()
-BOM = json.load(open(ROOT + "/drawings/build/bom.json"))
+BOM = json.load(open(ROOT + "/../out/alt-carriers/build/bom.json"))
 exec(open(ROOT + "/scripts/bom_items_sl.py").read())          # BOUGHT, HARDWARE (needs doc)
 
 # ---- solids

@@ -92,7 +92,10 @@ tools/freecad-mcp/.venv/
 .~lock.*
 # Timestamped safety backups taken before scripting (see CLAUDE.md)
 cad/backup/
-# Generated drawing intermediates
+# Generated images, drawing sheets (PDF/PNG/SVG) and build intermediates: never committed.
+# Everything goes to cad/out/ (per worktree; deleted with it) and is rebuilt from the model by cad/scripts/regen.py.
+# PR pictures are attached to the PR itself, not stored in git.
+cad/out/
 cad/drawings/build/
 # Generated reports/exports are regenerated from the .FCStd
 # (cad/exports/ is NOT ignored: STEP/STL are print/sim deliverables)

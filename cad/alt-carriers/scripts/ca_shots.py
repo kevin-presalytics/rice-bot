@@ -1,8 +1,9 @@
 # Carriers variant: screenshots (GUI session). PNG 1600 px wide, white background. Writes to cad/alt-carriers/images/.
 #   python3 tools/fc.py -c "SHOTS=['iso']; exec(open('<this file>').read())"   (SHOTS = names to render; default all)
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os, FreeCAD as App, FreeCADGui as Gui
 from PySide import QtWidgets
-D_IMG = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/images/"; os.makedirs(D_IMG, exist_ok=True)
+D_IMG = RB_WT + "/cad/out/alt-carriers/images/"; os.makedirs(D_IMG, exist_ok=True)
 doc = App.getDocument("rice_bot_carriers"); Gui.setActiveDocument("rice_bot_carriers")
 mw = Gui.getMainWindow(); mdi = mw.findChild(QtWidgets.QMdiArea)
 for w in mdi.subWindowList():

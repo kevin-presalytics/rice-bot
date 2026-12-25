@@ -3,10 +3,11 @@
 exec'd by sub_manifest.py, sub_build.py, sub_interfaces.py, sub_package.py (headless or GUI). Read-only on the model.
 Solid keys are the same as in y_drawings.py (object Name, or Name@Holder for a drive-unit child seen through the right-hand link).
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import fnmatch, json, os, re
 import FreeCAD as App, Part
 
-ROOT = os.environ.get("RB_CARRIERS", "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers")
+ROOT = os.environ.get("RB_CARRIERS", RB_WT + "/cad/alt-carriers")
 TODAY = "2026-12-20"
 
 # code, folder, name, drawing number prefix

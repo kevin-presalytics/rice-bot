@@ -5,8 +5,8 @@
 Why: TechDraw's live view of the whole exploded assembly (83 parts, ~9600 visible edges) took 20-40 min of GUI time
 per redraw (face finding + scene building), and every export triggers a redraw. The same precise hidden-line removal
 (TechDraw.projectEx) takes ~45 s headless. This script writes
-  cad/drawings/build/exploded-iso.svg   linework, model mm, centred on the box centre (y up -> SVG y down)
-  cad/drawings/build/exploded-anchors.json   balloon anchor points in the same 2D frame (item, object, x, y)
+  cad/out/rice-bot/build/exploded-iso.svg   linework, model mm, centred on the box centre (y up -> SVG y down)
+  cad/out/rice-bot/build/exploded-anchors.json   balloon anchor points in the same 2D frame (item, object, x, y)
 k_exploded_symbol.py then puts the SVG on Exploded_Drawing as a TechDraw Symbol view and adds the balloons.
 View: direction (1,-1,1), x direction (1,1,0) (as a TechDraw isometric of the robot from front-right-top).
 """
@@ -50,8 +50,8 @@ out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%.2fmm" height="%.2fmm" v
 for q in paths:
     out.append('<path d="M%s"/>' % " L".join("%.3f %.3f" % (x - cx, -(y - cy)) for x, y in q))
 out.append("</g></svg>")
-os.makedirs(os.path.join(ROOT, "cad/drawings/build"), exist_ok=True)
-open(os.path.join(ROOT, "cad/drawings/build/exploded-iso.svg"), "w").write("\n".join(out))
+os.makedirs(os.path.join(ROOT, "cad/out/rice-bot/build"), exist_ok=True)
+open(os.path.join(ROOT, "cad/out/rice-bot/build/exploded-iso.svg"), "w").write("\n".join(out))
 # balloon anchors: front-most point of each part on the view ray through its box centre
 MAJOR = ["RaspberryPi4B", "JetsonNano", "CANable2", "Lidar_C1", "CameraLens", "SensorNode_ESP32C6", "MotorCan_L", "Wheel_L",
          "Caster", "DRV8874_L", "WS7040_Blower", "WS7040_Driver", "Battery_4S_LFP", "Charger25Click", "QiCoil", "D36V50F5_A",
@@ -80,5 +80,5 @@ for item, n in [("P%02d" % (i + 1), n) for i, n in enumerate(PRINTED)] + [(None,
         es = max(es.Solids, key=lambda q: q.Volume)
     x, y = to2d(anchor(es))
     anchors.append((it, n, x - cx, y - cy))
-json.dump({"width": W, "height": H, "anchors": anchors}, open(os.path.join(ROOT, "cad/drawings/build/exploded-anchors.json"), "w"), indent=1)
+json.dump({"width": W, "height": H, "anchors": anchors}, open(os.path.join(ROOT, "cad/out/rice-bot/build/exploded-anchors.json"), "w"), indent=1)
 print("wrote svg %.0f x %.0f mm (model), %d paths, %d anchors" % (W, H, len(paths), len(anchors)))

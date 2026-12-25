@@ -1,11 +1,16 @@
 # Single-level alt: screenshots (GUI). Writes PNGs to SHOT_DIR (default: cad/alt-carriers/images/all).
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os, FreeCAD as App, FreeCADGui as Gui
 from PySide import QtWidgets
-D = globals().get("SHOT_DIR", "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/images/all"); os.makedirs(D, exist_ok=True)
+D = globals().get("SHOT_DIR", RB_WT + "/cad/out/alt-carriers/images/all"); os.makedirs(D, exist_ok=True)
 mw = Gui.getMainWindow(); mdi = mw.findChild(QtWidgets.QMdiArea)
+_name = getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers")
+_label = App.getDocument(_name).Label          # the 3D window is titled "<label> : 1" (several copies of the model may be open)
+Gui.setActiveDocument(_name)
 for w in mdi.subWindowList():
-    if w.windowTitle().startswith("rice_bot_carriers") and "Drawing" not in w.windowTitle() and "SL_" not in w.windowTitle(): mdi.setActiveSubWindow(w)
-V = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/scripts/v_vis.py"
+    if w.windowTitle() == _label + " : 1[*]" or w.windowTitle() == _label + " : 1": mdi.setActiveSubWindow(w); break
+else: raise SystemExit("no 3D window titled %r: open the model in the GUI" % (_label + " : 1"))
+V = RB_WT + "/cad/alt-carriers/scripts/v_vis.py"
 TOP = ("TopPlate_FL", "TopPlate_FR", "TopPlate_RL", "TopPlate_RR", "BinHatch")
 def vis(hide=()):
     g = {"HIDE": hide}; exec(open(V).read(), g)

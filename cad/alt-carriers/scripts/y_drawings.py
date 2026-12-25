@@ -1,16 +1,17 @@
 """Single-level alt: drawing content, made HEADLESS (same approach as the master's j_exploded_svg.py: precise hidden-line
 projection with TechDraw.projectEx, no live TechDraw part views, no cosmetic vertices). Run:
   ~/Apps/FreeCAD_1.1.3-Linux-x86_64-py311.AppImage freecadcmd cad/alt-carriers/scripts/y_drawings.py
-Writes page-content SVGs (A3, page millimetres, origin top-left) to cad/alt-carriers/drawings/build/:
+Writes page-content SVGs (A3, page millimetres, origin top-left) to cad/out/alt-carriers/build/ (gitignored):
   exploded.svg  envelope.svg  bom-1.svg .. bom-N.svg
 z_pages.py (GUI) puts each one as a TechDraw Symbol on a page with the A3 template and exports PDF / SVG; PNG via pdftoppm.
 Every number on the envelope drawing is measured on the model (bounding boxes, Params) and printed here for the cross-check.
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import json, math, os
 import FreeCAD as App, Part, TechDraw
 V = App.Vector
-ROOT = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers"
-OUT = ROOT + "/drawings/build"
+ROOT = RB_WT + "/cad/alt-carriers"
+OUT = ROOT + "/../out/alt-carriers/build"
 os.makedirs(OUT, exist_ok=True)
 # Subsystem mode (Y_SUB=CHS|DRV|VAC|PWR|ELE|SEN): the same pages for ONE subsystem of subassemblies.json, written to packages/<name>/build.
 SUB = os.environ.get("Y_SUB") or None
@@ -25,7 +26,7 @@ BOM = json.load(open(OUT + "/bom.json"))
 PRINTED[:] = [r[1] for r in BOM["rows"] if r[3] == "printed"]
 if SUB:
     MAN = json.load(open(ROOT + "/subassemblies.json"))
-    SUBNAME = MAN["subsystems"][SUB]["name"]; SUBDIR = ROOT + "/packages/" + MAN["subsystems"][SUB]["folder"]
+    SUBNAME = MAN["subsystems"][SUB]["name"]; SUBDIR = ROOT + "/../out/alt-carriers/packages/" + MAN["subsystems"][SUB]["folder"]
     OUT = SUBDIR + "/build"; os.makedirs(OUT, exist_ok=True)
     rows = []
     for r in BOM["rows"]:

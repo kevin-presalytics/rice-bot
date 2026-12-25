@@ -19,6 +19,8 @@ accounts for the 17 g difference. Items that are not modeled (cables, wire, fuse
 
 ## Contents of a package (`packages/<subsystem>/`)
 
+`bom.*` and `interfaces.*` are in git here. The images and sheets are **generated, not committed**: they are written to `cad/out/alt-carriers/packages/<subsystem>/{images,drawings}/` by `python3 cad/scripts/regen.py carriers`, so they always show the current model.
+
 | File | What |
 |---|---|
 | `images/iso-highlight.png` | isometric, this subsystem coloured, the rest of the robot ghosted |

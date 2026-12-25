@@ -6,11 +6,12 @@ Writes page-content SVGs (A3, page millimetres, origin top-left) to cad/alt-sing
 z_pages.py (GUI) puts each one as a TechDraw Symbol on a page with the A3 template and exports PDF / SVG; PNG via pdftoppm.
 Every number on the envelope drawing is measured on the model (bounding boxes, Params) and printed here for the cross-check.
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import json, math, os
 import FreeCAD as App, Part, TechDraw
 V = App.Vector
-ROOT = "/home/kevin/projects/rice-bot/cad/alt-single-level"
-OUT = ROOT + "/drawings/build"
+ROOT = RB_WT + "/cad/alt-single-level"
+OUT = ROOT + "/../out/alt-single-level/build"
 os.makedirs(OUT, exist_ok=True)
 try:
     doc = App.getDocument("rice_bot_single_level")

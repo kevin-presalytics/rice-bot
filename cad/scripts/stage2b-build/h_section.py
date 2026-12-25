@@ -1,9 +1,10 @@
 # Stage 2b: temporary Y = 0 cross-section (keeps Y >= 0) for the air-path screenshot, then removes the temporaries.
 # Also re-shoots iso/top with every KeepOut child hidden. Visibility is restored at the end.
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import FreeCAD as App, FreeCADGui as Gui, Part
 doc = App.getDocument("rice_bot"); V = App.Vector
 v = Gui.ActiveDocument.ActiveView
-D = "/home/kevin/projects/rice-bot/cad/drawings/"
+D = RB_WT + "/cad/out/rice-bot/images/"; __import__("os").makedirs(D, exist_ok=True)
 def walk(g):
     for o in g.Group:
         if o.TypeId in ("App::DocumentObjectGroup", "App::Part"):

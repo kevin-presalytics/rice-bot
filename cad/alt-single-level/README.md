@@ -228,7 +228,7 @@ To re-run every check headless:
 ## Files
 
 - `rice-bot-single-level.FCStd`: the model. Groups: `Printed/`, `Envelopes/`, `KeepOuts/`, `Drawings/`.
-- `drawings/`: each page as `.pdf`, `.svg` and `.png`:
+- `drawings/` (generated into `cad/out/alt-single-level/drawings/`, not in git; rebuild with `python3 cad/scripts/regen.py single-level`): each page as `.pdf`, `.svg` and `.png`:
   - `exploded-drawing` (RB-SL-DRW-001): isometric exploded view, 63 balloons (every printed part P01-P35 and the main
     bought parts), plus an item table with all 99 BOM rows. The top plate is shown **flipped** (underside up), so the
     hanging boards are visible. Every balloon arrow lands on a visible face of its own part; `y_drawings.py` checks this
@@ -242,7 +242,7 @@ To re-run every check headless:
   vertices) and placed on the A3 TechDraw pages under `Drawings/` by `scripts/z_pages.py`. The PNGs are made with
   `pdftoppm -r 110`.
 - `exports/`: `bom.csv`, `bom.md`, `print-list.md`, `stl/` (35, in print orientation), `step/` (35 parts + assembly).
-- `images/`: `iso.png`, `iso-top-plate-hidden.png`, `top-plate-hidden.png`, `top-plate-underside.png`.
+- `images/` (generated into `cad/out/alt-single-level/images/`, not in git): `iso.png`, `iso-top-plate-hidden.png`, `top-plate-hidden.png`, `top-plate-underside.png`.
 - `scripts/`, in build order:
   1. `a_prune`, `b_params`, `c_layout`, `d_params2`, `e_params3`;
   2. `f_vacuum`, `g_params4`, `h_params5`, `i_params6`, `j_baseplate`, `k_params7`, `l_topplate`, `m_params8`;

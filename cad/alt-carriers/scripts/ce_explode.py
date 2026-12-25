@@ -1,18 +1,19 @@
 # Carriers variant: exploded PNG views, made in a TEMPORARY document (rice_bot_exploded_tmp) from translated copies of the model's shapes; the model itself is never moved.
 #   VIEW = 'main' | 'stack'   (GUI session) -> images/exploded-main.png, exploded-main-side.png / exploded-stack.png, exploded-stack-side.png
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os, re, FreeCAD as App, FreeCADGui as Gui, Part
 from PySide import QtWidgets
 V = App.Vector
 src = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
-IMG = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/images/"
+IMG = RB_WT + "/cad/out/alt-carriers/images/"; os.makedirs(IMG, exist_ok=True)
 # Subsystem package: set SUB = 'CHS' ... before running; only that subsystem's parts are drawn, PNGs go to packages/<name>/images/exploded*.png
 SUB = globals().get("SUB", None)
 if SUB:
     import json
-    _M = json.load(open("/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/subassemblies.json"))
-    IMG = "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/packages/%s/images/" % _M["subsystems"][SUB]["folder"]
+    _M = json.load(open(RB_WT + "/cad/alt-carriers/subassemblies.json"))
+    IMG = RB_WT + "/cad/out/alt-carriers/packages/%s/images/" % _M["subsystems"][SUB]["folder"]
     os.makedirs(IMG, exist_ok=True)
-exec(open("/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers/scripts/ca_lib.py").read().split("def walk_solids")[0].split("import math")[0]) if False else None
+exec(open(RB_WT + "/cad/alt-carriers/scripts/ca_lib.py").read().split("def walk_solids")[0].split("import math")[0]) if False else None
 def leaves():
     """(name, holder, shape, colour) of every component under Envelopes / Printed (links and parts with their global placement)."""
     out = []

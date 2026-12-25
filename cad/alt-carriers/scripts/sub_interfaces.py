@@ -3,17 +3,18 @@
   python3 cad/alt-carriers/scripts/sub_interfaces.py
 Inputs (all derived from the model or its own data, nothing typed in by hand except the two tables below, which cite their source):
   subassemblies.json            part -> subsystem manifest (sub_manifest.py)
-  drawings/build/interfaces-geom.json   measured contacts / gaps <= 2 mm between solids of different subsystems (sub_geom.py)
+  cad/out/alt-carriers/build/interfaces-geom.json   measured contacts / gaps <= 2 mm between solids of different subsystems (sub_geom.py)
   carriers_layout.json          connector labels of the perfboard carriers A / B / C
   can-stubs.json                CAN stub routing from the model (cs_cables.py)
   interference-report.csv       keep-out violations (interference.py)
   JOINTS below                  fasteners that join parts of two subsystems (counts from the BOM notes = hole sketches)
   CABLES below                  cables that leave a subsystem (ADR 0013 connector schedule, row numbers given)
 """
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import csv, fnmatch, json, os, collections
-ROOT = os.environ.get("RB_CARRIERS", "/home/kevin/projects/rice-bot.worktrees/subassemblies/cad/alt-carriers")
+ROOT = os.environ.get("RB_CARRIERS", RB_WT + "/cad/alt-carriers")
 M = json.load(open(ROOT + "/subassemblies.json"))
-G = json.load(open(ROOT + "/drawings/build/interfaces-geom.json"))
+G = json.load(open(ROOT + "/../out/alt-carriers/build/interfaces-geom.json"))
 LAY = json.load(open(ROOT + "/carriers_layout.json"))
 STUBS = json.load(open(ROOT + "/can-stubs.json"))
 KOV = [r for r in csv.DictReader(open(ROOT + "/interference-report.csv")) if r["kind"] == "keep-out"]

@@ -1,6 +1,7 @@
 # Single-level alt, step s: print orientation of every new printed part (Print group: PrintOrientation, PrintRotation),
 # same method as the master (cad/scripts/stage3-build/g_print_props.py); carried-over parts keep the master's values.
-exec(open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/printlib.py").read())
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]
+exec(open(RB_WT + "/cad/alt-carriers/scripts/printlib.py").read())
 R = {"up": App.Rotation(), "flip": App.Rotation(V(1, 0, 0), 180), "+X": App.Rotation(V(0, 1, 0), 90), "-X": App.Rotation(V(0, 1, 0), -90),
      "+Y": App.Rotation(V(1, 0, 0), -90), "-Y": App.Rotation(V(1, 0, 0), 90)}
 TXT = {"up": "as built (Z up)", "flip": "upside down (top face on the bed)", "+X": "on its +X (front) face", "-X": "on its -X (rear) face",

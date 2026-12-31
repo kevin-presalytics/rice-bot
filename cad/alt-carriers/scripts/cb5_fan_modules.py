@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, perfboard update: the fan FET module and the INA180 current-sense module leave carrier C and become stand-alone hung modules
 # (envelopes inherited from the old carrier parts: FET 20 x 13.5 x 8, INA180 15 x 9.5 x 3; ASSUMED). Placed at the free hung spot nearest the blower
 # (search over the top-plate underside: 3.5 mm cradle margin to every solid; FET 59 mm from the blower centre). They hang in snap cradles like the IMU / INA226.

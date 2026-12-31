@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Single-level alt, step l: top plate in four pieces (top face = max part height, everything but the lidar below it),
 # hanging board mounts on its underside, lidar opening, bin hatch opening with rebate, Nano grille, wheel pockets.
 # Load sl_lib.py first. Run once per piece:

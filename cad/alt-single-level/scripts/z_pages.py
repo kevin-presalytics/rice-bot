@@ -3,12 +3,14 @@
 # PAGE in: exploded, envelope, bom-1, bom-2, bom-3. Each page: A3 template (cad/drawings/templates, as the master) + one
 # TechDraw Symbol view holding the page content (views, dimensions, balloons, tables), placed 1 : 1 over the sheet.
 # PNG previews: pdftoppm -r 110 -png <pdf> <base>  (run from Bash afterwards)
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os
 import FreeCAD as App, FreeCADGui as Gui, TechDrawGui
-doc = App.getDocument("rice_bot_single_level")
-ROOT = "/home/kevin/projects/rice-bot/cad"
-B = ROOT + "/alt-single-level/drawings/build/"
-DATE = "2026-12-02"
+mdoc = App.getDocument("rice_bot_single_level")
+doc = App.newDocument("rice_bot_pkg_tmp")   # temporary: regenerating sheets must not modify the model file
+ROOT = RB_WT + "/cad"
+B = ROOT + "/out/alt-single-level/build/"
+import datetime; DATE = datetime.date.today().isoformat()
 COMMON = {"creator": "Rice-Bot CAD (FC 1.1.3)", "approval_person": "-", "legal_owner_1": "", "legal_owner_2": "", "legal_owner_3": "",
           "legal_owner_4": "", "language_code": "EN", "general_tolerances": "-", "date_of_issue": DATE, "revision_index": "A"}
 nb = len([f for f in os.listdir(B) if f.startswith("bom-") and f.endswith(".svg")])
@@ -47,8 +49,8 @@ sym.X, sym.Y = 210.0, 148.5
 doc.recompute()
 pg.ViewObject.doubleClicked()
 for i in range(30): Gui.updateGui()
-out = ROOT + "/alt-single-level/drawings/" + base
+out = ROOT + "/out/alt-single-level/drawings/" + base; os.makedirs(os.path.dirname(out), exist_ok=True)
 TechDrawGui.exportPageAsPdf(pg, out + ".pdf")
 TechDrawGui.exportPageAsSvg(pg, out + ".svg")
-doc.save()
+App.closeDocument(doc.Name); Gui.setActiveDocument(mdoc.Name)
 print("exported", out)

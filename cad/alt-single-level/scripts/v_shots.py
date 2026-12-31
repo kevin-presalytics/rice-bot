@@ -1,11 +1,12 @@
 # Single-level alt: screenshots (GUI). Writes PNGs to SHOT_DIR (default: cad/alt-single-level/images/all).
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os, FreeCAD as App, FreeCADGui as Gui
 from PySide import QtWidgets
-D = globals().get("SHOT_DIR", "/home/kevin/projects/rice-bot/cad/alt-single-level/images/all"); os.makedirs(D, exist_ok=True)
+D = globals().get("SHOT_DIR", RB_WT + "/cad/out/alt-single-level/images/all"); os.makedirs(D, exist_ok=True)
 mw = Gui.getMainWindow(); mdi = mw.findChild(QtWidgets.QMdiArea)
 for w in mdi.subWindowList():
     if w.windowTitle().startswith("rice_bot_sl") and "Drawing" not in w.windowTitle() and "SL_" not in w.windowTitle(): mdi.setActiveSubWindow(w)
-V = "/home/kevin/projects/rice-bot/cad/alt-single-level/scripts/v_vis.py"
+V = RB_WT + "/cad/alt-single-level/scripts/v_vis.py"
 TOP = ("TopPlate_FL", "TopPlate_FR", "TopPlate_RL", "TopPlate_RR", "BinHatch")
 def vis(hide=()):
     g = {"HIDE": hide}; exec(open(V).read(), g)

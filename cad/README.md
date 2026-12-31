@@ -11,7 +11,7 @@ See [High-Level Design §3.1](../docs/high-level-design.md#31-platform).
 | `mounts/` | Lidar mast, camera bracket (fixed height and tilt for the homography), Jetson and PCB mounts |
 | `bumper/` | Front bumper and microswitch mounting |
 | `exports/` | STL and STEP files for printing or sharing |
-| `drawings/` | Dimensioned sketches, assembly notes |
+| `drawings/` | TechDraw page templates only. Generated sheets and views go to the gitignored `out/` (`python3 scripts/regen.py main`) |
 
 ## Design constraints (from the HLD)
 - **D-shaped body** ([ADR 0004](../docs/decisions/0004-chassis-layout.md)): a flat front ~40–60 mm ahead of the drive axle, and a rear arc centered on the axle (the body fits inside its turning circle). Start at ~225 mm long × ~340 mm wide

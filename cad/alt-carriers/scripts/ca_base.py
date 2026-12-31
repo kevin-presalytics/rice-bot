@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, step 6: base plate as 6 tiles (R 258 does not fit the 220 x 220 bed in 4 pieces). Tiles from Params bp_*; run once per tile:
 #   STEP='ca_base'; PIECE='FC'  (first letter R rear / F front column, second letter R right / C centre / L left row)
 PRE = "bp"; G = "Printed_Chassis"

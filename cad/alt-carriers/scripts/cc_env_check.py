@@ -1,13 +1,12 @@
 # quick envelope-level check (bought parts + carriers, no printed parts): pairs with a common volume > 1 mm3
 import FreeCAD as App
-doc = App.getDocument("rice_bot_carriers")
-items = []
-def walk(g, path):
-    for o in g.Group:
-        if o.TypeId == "App::DocumentObjectGroup": walk(o, path + [o.Name])
-        elif hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Volume > 0 and "Seals" not in path:
-            items.append((path[0], o))
-for n in ("Envelopes", "KeepOuts"): walk(doc.getObject(n), [n])
+doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
+exec(open((getattr(__import__("builtins"), "RB_WT", None) or __import__("os").environ["RB_WT"]) + "/cad/alt-carriers/scripts/ca_lib.py").read().split("print(")[0])      # part_solids, walk_solids
+class _It:                                     # (name, shape) as an object with .Name / .Shape
+    def __init__(s, n, sh): s.Name, s.Shape = n, sh
+items = [("Envelopes", _It(n, sh)) for n, sh in part_solids(doc, source=ENV_SOURCES) if sh.Volume > 0 and not n.startswith("Seal_")]   # bought parts + stand-ins (no seals)
+_ko = []; walk_solids(doc.getObject("KeepOuts"), _ko)
+items += [("KeepOuts", _It(n, sh)) for n, sh in _ko if sh.Volume > 0]
 print(len(items), "solids")
 hits = []
 for i in range(len(items)):

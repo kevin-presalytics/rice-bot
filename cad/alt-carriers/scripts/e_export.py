@@ -7,9 +7,11 @@ exports/print-list.md    from the model + validate-parts-report.txt (run vp_head
 """
 import os, re
 import FreeCAD as App, Part, Import
-ROOT = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers"
+import builtins as _rb_b
+RB_WT = getattr(_rb_b, "RB_WT", None) or os.environ["RB_WT"]    # worktree root, set by cad/scripts/regen.py
+ROOT = RB_WT + "/cad/alt-carriers"
 exec(open(ROOT + "/scripts/printlib.py").read())
-EXPD = ROOT + "/exports"
+EXPD = os.environ.get("RB_EXPD", ROOT + "/exports")      # RB_EXPD: write somewhere else (tests)
 for d in ("stl", "step"): os.makedirs(EXPD + "/" + d, exist_ok=True)
 parts = printed_parts()
 for o in parts:
@@ -17,12 +19,8 @@ for o in parts:
     gshape(o).exportStep(EXPD + "/step/%s.step" % o.Name)
 print("stl + step:", len(parts))
 objs = list(parts)
-def walk(g_):
-    for c in g_.Group:
-        if c.TypeId == "App::DocumentObjectGroup": walk(c)
-        elif c.TypeId in ("App::Part", "App::Link"): objs.append(c)
-        elif hasattr(c, "Shape") and c.Shape.Solids: objs.append(c)
-walk(doc.Envelopes)
+for _o, _top, _s in _sl["part_shapes"](doc):           # the bought stand-ins: the solid itself, or its drive-unit / camera part and the link to it
+    if _sl["source_of"](_o) != "printed" and _top not in objs: objs.append(_top)
 Import.export(objs, EXPD + "/step/rice-bot-carriers-assembly.step")
 print("assembly STEP objects", len(objs), os.path.getsize(EXPD + "/step/rice-bot-carriers-assembly.step") // 1024, "kB")
 # print list

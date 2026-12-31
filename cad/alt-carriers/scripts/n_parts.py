@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Single-level alt, step n: lidar cup (with the camera mount on its front wall), bin hatch, e-stop panel, seam straps.
 # Load sl_lib.py first; run with PART = 'cup' | 'hatch' | 'estop' | 'straps'.
 refresh_aliases()

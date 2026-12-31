@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, step 8: top plate as 6 tiles (Params tp_*). Run once per tile: STEP='ca_top'; PIECE='FC'.
 PRE = "tp"; G = "Printed_Upper"
 exec(open(D + "ca_items.py").read()) if "base_static" not in globals() else None

@@ -1,6 +1,7 @@
 # Stage 3 D: colours for the new parts and the final screenshots (KeepOuts hidden). Front = looking from +X (viewRight),
 # right = from -Y (viewFront). The exploded view uses temporary copies of every visible part, offset per group, which are
 # deleted afterwards; the real placements are never changed.
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import FreeCAD as App, FreeCADGui as Gui, Part
 V = App.Vector
 doc = App.getDocument("rice_bot")
@@ -18,7 +19,7 @@ def kids(o):
 for o in [doc.KeepOuts] + kids(doc.KeepOuts): o.ViewObject.Visibility = False
 for n in ("FrontZone_Limit", "D_Prism", "TurningCircle"): doc.getObject(n).ViewObject.Visibility = False
 v = Gui.ActiveDocument.ActiveView
-D = "/home/kevin/projects/rice-bot/cad/drawings/"
+D = RB_WT + "/cad/out/rice-bot/images/"; __import__("os").makedirs(D, exist_ok=True)
 def shot(name, view):
     getattr(v, view)(); v.fitAll(); v.saveImage(D + name, 1600, 1200, "White")
 shot("final-iso.png", "viewIsometric"); shot("final-front.png", "viewRight"); shot("final-top.png", "viewTop")

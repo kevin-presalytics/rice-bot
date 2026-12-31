@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, step 7: seam straps for the 6-tile base plate (positions bs_i_c, bs_i_p, bs_i_ax in Params, from ca_plan). Replaces the old SeamStrap_* bodies.
 refresh_aliases()
 for nm in [o.Name for o in doc.Objects if o.Name.startswith("SeamStrap_") and o.TypeId == "PartDesign::Body"]:

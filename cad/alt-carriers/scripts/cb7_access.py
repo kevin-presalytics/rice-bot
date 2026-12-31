@@ -1,16 +1,12 @@
 # Carriers variant: plug reach (mating plug adds 15 mm beyond the connector on its open side = straight up from the board face, ASSUMED vertical entry),
 # DevKit lift-out (10 mm above the socket top, ASSUMED), antenna zones, clearances. Read-only. Run: python3 tools/fc.py this file
 import FreeCAD as App, Part
-doc = App.getDocument("rice_bot_carriers")
-exec(open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/ca_lib.py").read().split("print(")[0])
-allo = []
-for g in ("Envelopes", "Printed"):
-    for o in doc.getObject(g).Group:
-        if o.TypeId == "App::DocumentObjectGroup": walk_solids(o, allo)
-        elif hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Solids: allo.append((o.Name, o.Shape))
+doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
+exec(open((getattr(__import__("builtins"), "RB_WT", None) or __import__("os").environ["RB_WT"]) + "/cad/alt-carriers/scripts/ca_lib.py").read().split("print(")[0])
+allo = part_solids(doc)      # every part, found by property (ca_lib.part_solids)
 carr = [(n, s) for n, s in allo if n.startswith(("Carrier", "Riser", "CanHub"))]
-oth = [(n, s) for n, s in allo if not n.startswith(("Carrier", "Riser", "CanHub", "Envelopes", "Printed", "Env_", "D_Prism", "BasePlate", "TopPlate")) or n.startswith(("BasePlate_", "TopPlate_"))]
-oth = [(n, s) for n, s in oth if n not in ("Envelopes", "Printed") and not n.startswith(("Env_", "Printed_")) and s.BoundBox.ZMax < 200]
+oth = [(n, s) for n, s in allo if not n.startswith(("Carrier", "Riser", "CanHub", "D_Prism", "BasePlate", "TopPlate")) or n.startswith(("BasePlate_", "TopPlate_"))]
+oth = [(n, s) for n, s in oth if s.BoundBox.ZMax < 200]
 def blockers(prefix_name, box, down):
     hits = []
     for n, s in carr + oth:

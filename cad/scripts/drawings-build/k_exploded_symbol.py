@@ -4,8 +4,8 @@ exec(open("/home/kevin/projects/rice-bot/cad/scripts/drawings-build/lib_d.py").r
 import json
 pg = doc.Exploded_Drawing
 SC = 0.35
-data = json.load(open(os.path.join(ROOT, "cad/drawings/build/exploded-anchors.json")))
-svg = open(os.path.join(ROOT, "cad/drawings/build/exploded-iso.svg")).read()
+data = json.load(open(os.path.join(ROOT, "cad/out/rice-bot/build/exploded-anchors.json")))
+svg = open(os.path.join(ROOT, "cad/out/rice-bot/build/exploded-iso.svg")).read()
 for o in list(pg.Views):
     if o.TypeId == "TechDraw::DrawViewBalloon" or o.Name.startswith("ExplodedIso"): doc.removeObject(o.Name)
 doc.recompute()

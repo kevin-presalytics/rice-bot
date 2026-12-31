@@ -1,4 +1,5 @@
 # Stage 2c: colours for the new parts and the screenshots (KeepOuts hidden). Front = looking from +X, right = from -Y.
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import FreeCAD as App, FreeCADGui as Gui
 doc = App.getDocument("rice_bot")
 App.setActiveDocument("rice_bot"); Gui.ActiveDocument = Gui.getDocument("rice_bot")
@@ -20,7 +21,7 @@ def kids(o):
 for o in [doc.KeepOuts] + kids(doc.KeepOuts): o.ViewObject.Visibility = False
 for n in ("FrontZone_Limit", "D_Prism", "TurningCircle"): doc.getObject(n).ViewObject.Visibility = False
 v = Gui.ActiveDocument.ActiveView
-D = "/home/kevin/projects/rice-bot/cad/drawings/"
+D = RB_WT + "/cad/out/rice-bot/images/"; __import__("os").makedirs(D, exist_ok=True)
 def shot(name, view):
     getattr(v, view)(); v.fitAll(); v.saveImage(D + name, 1600, 1200, "White")
 shot("stage2c-iso.png", "viewIsometric"); shot("stage2c-front.png", "viewRight"); shot("stage2c-top.png", "viewTop"); shot("stage2c-right.png", "viewFront")

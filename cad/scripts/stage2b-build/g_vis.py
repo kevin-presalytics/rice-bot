@@ -1,4 +1,5 @@
 # Stage 2b: colours for the new parts, then iso and top screenshots with KeepOuts hidden.
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import FreeCAD as App, FreeCADGui as Gui
 doc = App.getDocument("rice_bot")
 App.setActiveDocument("rice_bot"); Gui.ActiveDocument = Gui.getDocument("rice_bot")
@@ -17,7 +18,7 @@ for o in doc.KeepOuts.OutList: pass
 for n in ["FrontZone_Limit", "D_Prism"]:
     if doc.getObject(n): doc.getObject(n).ViewObject.Visibility = False
 v = Gui.ActiveDocument.ActiveView
-D = "/home/kevin/projects/rice-bot/cad/drawings/"
+D = RB_WT + "/cad/out/rice-bot/images/"; __import__("os").makedirs(D, exist_ok=True)
 v.viewIsometric(); v.fitAll(); v.saveImage(D + "stage2b-iso.png", 1600, 1200, "White")
 v.viewTop(); v.fitAll(); v.saveImage(D + "stage2b-top.png", 1600, 1200, "White")
 print("ok")

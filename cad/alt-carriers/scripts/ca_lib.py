@@ -78,7 +78,7 @@ def clip_rect(s, xa_e, xb_e, ya_e, yb_e, R_e):
     # If the rectangle is cut by the circle but both ends of a line lie on the circle with an arc between them, the arc constraint fixes them.
     return ids
 def walk_solids(grp, out, skip=()):
-    """(name, shape) of every solid under a group, following App::Part / App::Link children with their global placement (as t_checks.py)."""
+    """(name, shape) of every solid under a plain group (KeepOuts; for the parts use part_solids()), following App::Part / App::Link children with their global placement (as t_checks.py)."""
     for o in grp.Group:
         if o.TypeId == "App::DocumentObjectGroup": walk_solids(o, out, skip)
         elif o.isDerivedFrom("App::Link") or (o.isDerivedFrom("App::Part") and not o.isDerivedFrom("PartDesign::Body")):
@@ -90,4 +90,14 @@ def walk_solids(grp, out, skip=()):
                 if not s.isNull() and s.Solids: out.append((ch.Name, s))
         elif (o.TypeId == "PartDesign::Body" or (hasattr(o, "Shape") and not o.isDerivedFrom("PartDesign::Feature"))) and o.Name not in skip:
             if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Name, o.Shape))
+# ---- parts by property (ADR 0015): the parts sit in the Subassemblies/Sub_* containers, not in Envelopes/ or Printed/
+ENV_SOURCES = ("bought", "hardware", "assumed-envelope")      # everything that is not printed (the old Envelopes/)
+_SL = {}      # sub_lib.py, loaded on first use (needs RB_WT: builtin set by cad/scripts/regen.py, or the environment variable)
+def part_solids(doc, source=None, subsystem=None):
+    """[(name, global shape)] of every solid selected by property (sub_lib.parts filters: source = str or list of PartSource values,
+    subsystem = CHS DRV VAC PWR ELE SEN). Same pairs the old walk_solids gave over Envelopes/ and Printed/ (drive-unit children by their own
+    name, once per holder). part_solids(doc, source=ENV_SOURCES) = the old Envelopes/, part_solids(doc, source="printed") = the old Printed/."""
+    if not _SL: exec(open((getattr(__import__("builtins"), "RB_WT", None) or __import__("os").environ["RB_WT"]) + "/cad/alt-carriers/scripts/sub_lib.py").read(), _SL)
+    sel = lambda v, w: w is None or (v in w if isinstance(w, (list, tuple, set, frozenset)) else v == w)
+    return [(o.Name, s) for o, top, s in _SL["part_shapes"](doc) if sel(_SL["source_of"](o), source) and sel(o.Subsystem, subsystem)]
 print("ca_lib loaded")

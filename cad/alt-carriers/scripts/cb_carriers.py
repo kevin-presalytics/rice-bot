@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, step 2: perfboard carriers (ADR 0013, scenario S1), CAN hub, riser set, antenna / cable keep-outs.
 # Removes the old node boards (Sensor/Drive/Power/Vacuum node + CAN boards + antenna keep-outs).
 # Run: cad/alt-carriers/scripts/bk.sh cad/alt-carriers/scripts/cb_carriers.py

@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Single-level alt, step p: floating front bumper (left half modelled, right = mirror) + splice plate.
 # Same recipe as the master (cad/scripts/stage2c-build/e_bumper.py); guide blocks, springs and switch mounts are carried over.
 # Load sl_lib.py first.

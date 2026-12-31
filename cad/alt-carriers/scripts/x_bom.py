@@ -1,11 +1,12 @@
 """Single-level alt: BOM from the model (read-only on the model). Headless:
   ~/Apps/FreeCAD_1.1.3-Linux-x86_64-py311.AppImage freecadcmd cad/alt-carriers/scripts/x_bom.py
-Writes cad/alt-carriers/exports/bom.csv, bom.md and drawings/build/bom.json (rows for the BOM sheets)."""
+Writes cad/alt-carriers/exports/bom.csv, bom.md and cad/out/alt-carriers/build/bom.json (rows for the BOM sheets)."""
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import csv, json, os
 import FreeCAD as App
-ROOT = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers"
+ROOT = RB_WT + "/cad/alt-carriers"
 try:
-    doc = App.getDocument("rice_bot_carriers")
+    doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
 except Exception:
     doc = App.openDocument(ROOT + "/rice-bot-carriers.FCStd"); doc.recompute()
 exec(open(ROOT + "/scripts/printlib.py").read())
@@ -41,6 +42,6 @@ L += ["| " + " | ".join(str(x).replace("|", "/") for x in r) + " |" for r in row
 L += ["", "**Modeled mass total: %.0f g** (%d printed parts, %d bought items, %d hardware items)." % (
     tot, len(PRINTED), len(BOUGHT), len(HARDWARE))]
 open(ROOT + "/exports/bom.md", "w").write("\n".join(L) + "\n")
-os.makedirs(ROOT + "/drawings/build", exist_ok=True)
-json.dump({"header": H, "rows": rows, "total": tot}, open(ROOT + "/drawings/build/bom.json", "w"), indent=0)
+os.makedirs(ROOT + "/../out/alt-carriers/build", exist_ok=True)
+json.dump({"header": H, "rows": rows, "total": tot}, open(ROOT + "/../out/alt-carriers/build/bom.json", "w"), indent=0)
 print("BOM rows", len(rows), "total %.0f g" % tot)

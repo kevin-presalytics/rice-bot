@@ -3,21 +3,18 @@
 # exec(open(".../printlib.py").read()) inside FreeCAD.
 import FreeCAD as App, Part, Mesh, MeshPart, math
 V = App.Vector
+import builtins as _rb_b, os as _rb_o
+_RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]    # worktree root, set by cad/scripts/regen.py
 try:
-    doc = App.getDocument("rice_bot_carriers")
-except Exception:  # headless run: open the saved file
-    doc = App.openDocument("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/rice-bot-carriers.FCStd")
+    doc = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
+except Exception:  # headless run: open the saved file of THIS worktree
+    doc = App.openDocument(_RB_WT + "/cad/alt-carriers/rice-bot-carriers.FCStd")
 gP = lambda a: float(doc.Params.get(a))
+_sl = {}; exec(open(_RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)   # parts() helper, in its own namespace (nothing leaks into the caller)
 
 def printed_parts():
-    """Every printed part (Body or Part::Mirroring) under Printed/, in tree order."""
-    out = []
-    def walk(o):
-        for c in o.Group:
-            if c.TypeId == "App::DocumentObjectGroup": walk(c)
-            elif c.TypeId in ("PartDesign::Body", "Part::Mirroring"): out.append(c)
-    walk(doc.Printed)
-    return out
+    """Every printed part (Body or Part::Mirroring), in the order of part-order.json: the objects with PartSource = printed (sub_lib.parts)."""
+    return _sl["parts"](doc, source="printed")
 
 def source_body(o):
     """The Body that holds the sketches of a part (a mirror's source; a Body on a mirror base also has its own)."""

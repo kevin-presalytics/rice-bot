@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Carriers variant, step 4: the floating front bumper at R 258. Each half is 253 mm long in Y, so it is split into an inner and an outer piece
 # at y = +-bumper_seam_y (each piece fits the 220 x 220 bed). 4 pieces: Bumper_L (inner), Bumper_LO (outer), Bumper_R, Bumper_RO (mirrors).
 # Splices: BumperSplice (centre, as before) + BumperSplice_L / _R (inner-outer seams). Load sl_lib.py and ca_lib.py first.

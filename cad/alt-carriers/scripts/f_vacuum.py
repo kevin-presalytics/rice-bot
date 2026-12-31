@@ -1,3 +1,4 @@
+# NOTE (ADR 0015): this one-off builder targets the pre-ADR-0015 tree (parts created in Envelopes/Env_* and Printed/Printed_* groups); it is a record of how the parts were made, not rerunnable as is.
 # Single-level alt, step f: vacuum path bodies. Run sl_lib.py first (same session), then this with bk.sh.
 # Convention (as the master): base-mounted parts carry M3 ruthex inserts in lugs from below; screws come up through
 # the base plate (m3_clear holes). Every sketch is fully constrained and driven by Params.

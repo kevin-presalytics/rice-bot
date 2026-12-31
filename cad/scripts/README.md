@@ -1,5 +1,11 @@
 # CAD scripts
 
+
+**Generated images, PDFs and sheets are never committed.** They go to the gitignored `cad/out/` (inside the worktree, removed with it) and are rebuilt from
+the current model by `regen.py` (`carriers`, `single-level` or `main`; `--only data|views|sheets`; run it from the worktree whose model you want, see its docstring).
+Scripts find the worktree through `RB_WT` (set by `regen.py`). Attach pictures to the PR itself instead of committing them.
+The stage snapshots of 2026-12 (`stage1-*`, `stage2*-*`, `mounts-*`) are not regenerated: they showed the model at that stage and are in git history only.
+
 Run them in the live FreeCAD with `python3 tools/fc.py <script>`. They execute on the GUI thread and expect `cad/rice-bot.FCStd` to be open and active.
 
 - `e_check.py` → `e2_check.py` → `e2b_check.py` → `e3_check.py` → `e4_mass.py`: the design-brief §5 checks. `e_check` collects the shapes; `e2` interference (incl. suspension sweep, Qi fasteners and, since stage 2c, the bumper travel sweep at 0 / 5 mm); `e3` outline, front zone, scan plane, e-stop, nozzle lip and (stage 2c) the camera tilt, visible floor range and cone vs bumper/shell; `e4` mass, CoM, wheel share and print fit.

@@ -1,30 +1,29 @@
 # Carriers variant: exploded PNG views, made in a TEMPORARY document (rice_bot_exploded_tmp) from translated copies of the model's shapes; the model itself is never moved.
 #   VIEW = 'main' | 'stack'   (GUI session) -> images/exploded-main.png, exploded-main-side.png / exploded-stack.png, exploded-stack-side.png
+import builtins as _rb_b, os as _rb_o; RB_WT = getattr(_rb_b, "RB_WT", None) or _rb_o.environ["RB_WT"]   # worktree root, set by cad/scripts/regen.py
 import os, re, FreeCAD as App, FreeCADGui as Gui, Part
 from PySide import QtWidgets
 V = App.Vector
-src = App.getDocument("rice_bot_carriers")
-IMG = "/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/images/"
-exec(open("/home/kevin/projects/rice-bot.worktrees/carriers-cad/cad/alt-carriers/scripts/ca_lib.py").read().split("def walk_solids")[0].split("import math")[0]) if False else None
+src = App.getDocument(getattr(__import__("builtins"), "RB_DOC", "rice_bot_carriers"))
+IMG = RB_WT + "/cad/out/alt-carriers/images/"; os.makedirs(IMG, exist_ok=True)
+# Subsystem package: set SUB = 'CHS' ... before running; only that subsystem's parts are drawn, PNGs go to packages/<name>/images/exploded*.png
+SUB = globals().get("SUB", None)
+if SUB:
+    import json
+    _M = json.load(open(RB_WT + "/cad/alt-carriers/subassemblies.json"))
+    IMG = RB_WT + "/cad/out/alt-carriers/packages/%s/images/" % _M["subsystems"][SUB]["folder"]
+    os.makedirs(IMG, exist_ok=True)
+exec(open(RB_WT + "/cad/alt-carriers/scripts/ca_lib.py").read().split("def walk_solids")[0].split("import math")[0]) if False else None
 def leaves():
-    """(name, holder, shape, colour) of every component under Envelopes / Printed (links and parts with their global placement)."""
+    """(name, holder, shape, colour) of every solid tagged with a PartSource (sub_lib.part_shapes: links and parts with their global placement)."""
     out = []
     def colour(o):
         try: return tuple(o.ViewObject.ShapeColor)[:3]
         except Exception: return (0.6, 0.6, 0.65)
-    def walk(g):
-        for o in g.Group:
-            if o.TypeId == "App::DocumentObjectGroup": walk(o)
-            elif o.isDerivedFrom("App::Link") or (o.isDerivedFrom("App::Part") and not o.isDerivedFrom("PartDesign::Body")):
-                tgt = o.getLinkedObject(True); mem = set(c.Name for c in tgt.Group)
-                for ch in tgt.Group:
-                    if not hasattr(ch, "Shape") or ch.TypeId.startswith(("Sketcher", "App::Origin")): continue
-                    if any(u.Name in mem and u.TypeId in ("Part::Cut", "Part::Fuse", "Part::Common") for u in ch.InList): continue
-                    s = Part.getShape(o, ch.Name + ".", needSubElement=True, transform=True)
-                    if not s.isNull() and s.Solids: out.append((ch.Name, o.Name, s, colour(ch)))
-            elif (o.TypeId in ("PartDesign::Body", "Part::Mirroring") or (hasattr(o, "Shape") and not o.isDerivedFrom("PartDesign::Feature"))) and o.ViewObject is not None:
-                if not o.Shape.isNull() and o.Shape.Solids: out.append((o.Name, o.Name, o.Shape.copy(), colour(o)))
-    for n in ("Envelopes", "Printed"): walk(src.getObject(n))
+    _sl = {}; exec(open(RB_WT + "/cad/alt-carriers/scripts/sub_lib.py").read(), _sl)     # parts() helper
+    for o, top, s in sorted(_sl["part_shapes"](src), key=lambda t: _sl["source_of"](t[0]) == "printed"):   # bought stand-ins first, then printed
+        if top is o and o.ViewObject is None: continue
+        out.append((o.Name, top.Name, s, colour(o)))
     return out
 HANG = {"RaspberryPi4B", "DRV8874_L", "DRV8874_R", "D36V50F5_A", "D36V50F5_B", "D36V28F5", "IMU_ICM42688", "INA226", "FET_Fan", "INA180_Fan", "QiReceiverBoard", "WS7040_Driver", "Charger25Click", "CANable2"}
 def main_dz(n, holder):
@@ -59,6 +58,7 @@ def build(view):
     tmp = App.getDocument("rice_bot_exploded_tmp") if "rice_bot_exploded_tmp" in App.listDocuments() else App.newDocument("rice_bot_exploded_tmp")
     for o in list(tmp.Objects): tmp.removeObject(o.Name)
     for n, holder, s, col in leaves():
+        if SUB and _M["solids"].get(n + "@" + holder, _M["solids"].get(n))["subsystem"] != SUB: continue
         if view == "main": dz = main_dz(n, holder)
         else:
             if not (n.startswith(("CarrierLower", "CarrierUpper", "Riser_", "CanHub")) or n == "BasePlate_RC"): continue
@@ -78,8 +78,8 @@ def shots(view, names):
     v = Gui.ActiveDocument.ActiveView
     for suffix, fn in names:
         getattr(v, fn)(); v.fitAll(); Gui.updateGui()
-        v.saveImage(IMG + "exploded-%s%s.png" % (view, suffix), 1600, 1100 if suffix != "-side" else 900, "White"); print("saved exploded-%s%s" % (view, suffix))
+        v.saveImage(IMG + ("exploded%s.png" % suffix if SUB else "exploded-%s%s.png" % (view, suffix)), 1600, 1100 if suffix != "-side" else 900, "White"); print("saved exploded-%s%s" % (view, suffix))
 VIEW = globals().get("VIEW", "main")
 build(VIEW)
 shots(VIEW, [("", "viewIsometric"), ("-side", "viewFront")] if VIEW == "main" else [("", "viewIsometric"), ("-side", "viewFront"), ("-top", "viewTop")])
-if globals().get("CLOSE", True): App.closeDocument("rice_bot_exploded_tmp"); Gui.setActiveDocument("rice_bot_carriers")
+if globals().get("CLOSE", True): App.closeDocument("rice_bot_exploded_tmp"); Gui.setActiveDocument(src.Name)

@@ -12,7 +12,7 @@ interferences, all design checks pass except the four open issues (below). See `
 - **Turning radius 218 -> 258** (`Params.turn_radius`; body 308.0 long x 516.0 wide; front flat at X 42, front_offset 50).
 - **Every part moved** to the layout-search position (battery, bin, fan chain, caster relationships kept; nozzle duct,
   riser duct C and fan box re-derived).
-- **Carriers** (named parametric envelopes under `Envelopes/Carriers`, built by `scripts/cb2_perfboard.py` from the hole-level layouts): carrier A
+- **Carriers** (named parametric envelopes, the parts `Carrier*`, `Riser_*`, `CanHub*` in the Power / Electronics / Vacuum containers, built by `scripts/cb2_perfboard.py` from the hole-level layouts): carrier A
   111.8 x 86.4 (drive + sensor DevKits, 2 SN65, 14 plugs), carrier B 101.6 x 76.2 on 4 M2 risers of 23.5 mm (power DevKit, SN65, 8 plugs), vacuum
   carrier C 86.4 x 55.9 hung from the top plate (SuperMini, SN65, 5 plugs, transistor circuit), 5-port JST-GH CAN hub. No XT30 / XT60 plug on any
   carrier. The fan FET and INA180 modules are stand-alone hung parts (`FET_Fan`, `INA180_Fan`). Heights and sizes are ASSUMED (list below).
@@ -38,6 +38,56 @@ interferences, all design checks pass except the four open issues (below). See `
 - Right bay: Pi 4B hanging (x -40..19, y -242..-149), Jetson Nano on posts, relay and fuse in cradles, CANable edge-on.
 - Rear right: lower/upper carrier stack (x -234.6..-148.2, y -94.2..17.6, top Z 72.15), power switch and charge jack.
 - Left: CAN hub and vacuum carrier hung under the top plate (x -131.7..-45.3, y 78.0..133.9), Qi board (8, 171), fuse block, e-stop in the wall; FET and INA180 modules hung at (-35, 170) and (-35, 190).
+
+## Subassemblies and drawing packages (added 2026-12-20)
+
+The model is split into six subsystems: **Chassis, Drivetrain, Vacuum, Power, Electronics, Sensing**. In `rice-bot-carriers.FCStd` they are
+`Subassemblies/Sub_<name>` (one `App::Part` each, identity placement) and **hold the real parts** (ADR 0015); there are no links and no
+`Envelopes/` or `Printed/` groups any more. No position, shape, export or check changed. See "Model tree" below.
+`subassemblies.json` assigns every solid (193) and every BOM item (P, B, H) to exactly one
+subsystem (shared items such as screw kits, perfboard parts and connectors carry a split by quantity); guessed assignments are flagged there.
+Each subsystem has an independent drawing package in [`packages/<name>/`](packages/README.md): images (iso with the rest ghosted, orthographic,
+exploded), three drawing sheets with their own drawing number (RB-CHS / DRV / VAC / PWR / ELE / SEN -001..003), a subsystem BOM and
+`interfaces.md` (neighbours, mounting faces, fasteners, connectors, cables). Scripts: `scripts/sub_*.py`, `scripts/sub_package.sh`. The sheet
+date is the day the sheets are generated (`z_pages.py`).
+
+**Generated images and sheets are not in git.** Every PNG, PDF and SVG (views, the six full-model sheets, the per-subsystem packages) is written to the
+gitignored `cad/out/alt-carriers/` and rebuilt from the model by `python3 cad/scripts/regen.py carriers` (see that file for the steps and what each needs).
+The BOM / interface text files in `packages/<name>/` stay in git.
+
+## Model tree (ADR 0015, 2026-12-25)
+
+```
+Subassemblies/            (plain group)
+  Sub_Chassis  Sub_Drivetrain  Sub_Vacuum  Sub_Power  Sub_Electronics  Sub_Sensing     (App::Part, identity placement)
+    <part>  <part> ...    printed bodies, bought-part envelopes, hardware; a drive unit / the camera is one holder with its children
+Reference/  KeepOuts/  Construction/  SL_Drawings/  CA_Drawings/  BOM_Print  Exploded_PartsList     (not parts, unchanged)
+```
+
+- **Six containers = six subsystems.** Select a `Sub_*` container and press `Space` (or click the eye) to show or hide exactly that
+  subsystem; the others stay. Each container is shown in the saved file. Moving a part between subsystems = change its `Subsystem`
+  property and run `scripts/sub_build.py` (it moves the part and what its shape depends on; a link may not cross an `App::Part`).
+- **Every solid carries three properties** (property group `Part`; select the part, open the Data tab):
+
+  | Property | Values | Meaning |
+  |---|---|---|
+  | `PartSource` | `printed`, `bought`, `hardware`, `assumed-envelope` | where the part comes from; `assumed-envelope` = a stand-in whose size is only assumed |
+  | `Subsystem` | `CHS` `DRV` `VAC` `PWR` `ELE` `SEN` | the container it belongs to |
+  | `Verified` | true / false | true only if the size comes from a datasheet or a vendor model (always false on printed parts: their size is our own design) |
+
+  The source property is called **`PartSource` on every part**, not `Source`: `Part::Mirroring` (the right-hand mirrored parts) already owns a
+  property `Source` (the object it mirrors), so one name for all keeps `obj.PartSource` independent of the object type.
+- **Select parts by property, never by group name.** `scripts/sub_lib.py`: `parts(doc, source=None, subsystem=None, verified=None)` returns the
+  tagged solid objects (183 objects behind the 193 solids; a filter takes one value or a list), `part_shapes(doc)` / `comps(doc)` add their
+  global shapes (the right-hand drive unit is seen through `DriveUnit_R`, key `Name@DriveUnit_R`). `scripts/ca_lib.py`: `part_solids(doc, source=,
+  subsystem=)` gives `(name, shape)`. Examples: every bought part of the Power subsystem that is not verified:
+  `[o.Name for o in parts(doc, source=["bought", "assumed-envelope"], subsystem="PWR", verified=False)]`; every printed part: `parts(doc, source="printed")`.
+- The order of `parts()` (printed first, then the others) is fixed by `part-order.json`, not by the tree, so the printed-part numbers P01.. of the BOM
+  and the row order of the reports do not depend on the container; a new part not listed there follows the listed ones.
+- A new part: build it, give it the three properties (`scripts/mt_props.py` shows how), run `scripts/sub_build.py`. The one-off builder scripts
+  (`ca_base.py`, `ca_top.py`, ... `w_seals.py`) target the old tree and are a record, not rerunnable as is.
+- Supporting objects of a part (the operands of a seal cut, a mirrored part's source) sit in the same container: FreeCAD does not allow a link
+  to cross the scope of an `App::Part`, so a mirrored pair (`Bumper_L` / `Bumper_R`, `SwingArm_L` / `_R`, ...) is always in one container.
 
 ## Checks (saved file, re-run 2026-12-17)
 
@@ -71,10 +121,10 @@ and stack screw lengths, hand-placed power switch and charge jack, plus the plac
 
 ## Files
 
-- Images (1600 px, white): `images/iso.png`, `top-plate-hidden.png`, `top-plate-hidden-top.png`,
+- Images (1600 px, white; generated into `cad/out/alt-carriers/images/`, not in git): `iso.png`, `top-plate-hidden.png`, `top-plate-hidden-top.png`,
   `top-plate-underside.png`, `stack-closeup.png`, `stack-closeup-top.png`, `vac-carrier-closeup.png`, `hub-closeup.png`,
   `side-right.png`, `front.png`. Exploded: `exploded-main.png` (+ `-side`), `exploded-stack.png` (+ `-side`, `-top`).
-- Drawings (PDF + PNG + SVG, titled R258 / 516 mm): `drawings/envelope-drawing`, `exploded-drawing`, `bom-sheet-1..4`.
+- Drawings (PDF + PNG + SVG, titled R258 / 516 mm; generated into `cad/out/alt-carriers/drawings/`, not in git): `envelope-drawing`, `exploded-drawing`, `bom-sheet-1..4`.
 - BOM: `exports/bom.csv`, `exports/bom.md`. Exports: `exports/stl/` (print orientation), `exports/step/`.
 - Re-plan the plates after any layout change: `scripts/rebuild_plates.sh`. Shots: `scripts/ca_shots.py`; exploded views:
   `scripts/ce_explode.py`; drawings: `scripts/y_drawings.py` then `scripts/z_pages.py` (one page per call).

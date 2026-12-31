@@ -4,7 +4,7 @@ import math
 L_, W_ = X("qi_board_L"), X("qi_board_W"); m = 2.4 + 0.6
 obs = []
 _s = []
-for g in ("Envelopes", "KeepOuts"): walk_solids(doc.getObject(g), _s)
+_s += part_solids(doc, source=ENV_SOURCES); walk_solids(doc.getObject("KeepOuts"), _s)    # bought parts + keep-outs
 for n_, s_ in _s:
     if n_ in ("QiReceiverBoard", "ScanPlane", "CameraView", "BumperZone") or n_.startswith("Seal"): continue
     b = s_.BoundBox

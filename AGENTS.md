@@ -46,6 +46,22 @@ An autonomous robot that vacuums up the rice the dog leaves on the floor. It is 
 - When unsure of a FreeCAD script, command or API call, check the FreeCAD source at `/home/kevin/projects/house/FreeCAD` rather than guessing.
 - Millimetres everywhere; origin on the floor under the drive-axle midpoint, +X forward, +Y left, +Z up.
 
+## Generated pictures stay out of git
+
+**Never commit generated images, PDFs or SVG sheets** (renders, drawing sheets, subsystem packages, sim snapshots). They bloat the repo and go stale.
+
+- Everything generated goes to the gitignored `cad/out/` (CAD) or `run/` (sim), inside the worktree, and is deleted with it.
+- Rebuild CAD pictures from the model as it is *now*: `python3 cad/scripts/regen.py carriers|single-level|main` (`--only data|views|sheets`; see its docstring).
+- **PR pictures are attached to the PR itself**, not committed. Regenerate them first, so they match the branch. GitHub has no CLI upload for a PR description, so tell the owner which files in `cad/out/` to attach.
+- The only committed generated pictures are the four in `docs/assets/` that the root README shows: `design-iso.png`, `design-exploded-drawing.png`, `sim-kitchen-overhead.png`, `sim-robot-camera.png`. **When a PR changes the design** (a `cad/*.FCStd` model, its parameters or layout) **or the sim** (world, robot model, `ricebot_sim`, plant or anything visible in Gazebo), regenerate them in that PR and commit them:
+
+```bash
+scripts/update-readme-assets.py design    # FreeCAD GUI + MCP server running; ~10-15 min
+scripts/update-readme-assets.py sim       # starts the sim from this worktree (singleton: nothing else may be using it)
+scripts/update-readme-assets.py           # both
+```
+  Look at the result before committing, and keep each file small (the script downsizes). Other PRs leave them alone.
+
 ## Development happens in git worktrees
 
 One worktree per task, each on its own branch from `main`. The main checkout stays clean (it is where `main` is pulled and merged).
@@ -73,7 +89,7 @@ Things that are shared or don't follow a worktree, so they bite:
 
 ```
 AGENTS.md  CLAUDE.md  README.md  compose.yaml  .mcp.json
-docs/                  system design docs, ADRs, sim and mission guides
+docs/                  system design docs, ADRs, sim and mission guides; docs/assets = the README pictures
 hardware/              component selection, BOM, power, wiring (draw.io), datasheets
 cad/                   FreeCAD model and its generated reports/exports
 can-network/           CAN protocol, DBC, per-node message lists
